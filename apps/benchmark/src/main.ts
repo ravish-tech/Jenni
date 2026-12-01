@@ -162,22 +162,41 @@ function runFrameworkBench(lv: LevelId, fw: string, runs: number, rowCount: numb
       return;
     }
     const requestId = `${key}-${Date.now()}-${Math.random()}`;
-    const timer = window.setTimeout(() => {
+    let acked = false;
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      window.clearInterval(retryTimer);
       window.removeEventListener('message', onMsg);
+    };
+    const timer = window.setTimeout(() => {
+      cleanup();
       reject(new Error(`Timeout running ${key}`));
     }, 30000);
 
+    function sendRun() {
+      if (!acked) {
+        iframe?.contentWindow?.postMessage({ type: 'RUN_BENCH', requestId, runs, rowCount }, '*');
+      }
+    }
+    const retryTimer = window.setInterval(sendRun, 400);
+
     function onMsg(event: MessageEvent) {
       const data = event.data;
-      if (data?.type === 'BENCH_DONE' && data.requestId === requestId) {
-        window.clearTimeout(timer);
-        window.removeEventListener('message', onMsg);
+      if (!data || data.requestId !== requestId) return;
+      if (data.type === 'BENCH_ACK') {
+        acked = true;
+        window.clearInterval(retryTimer);
+      } else if (data.type === 'BENCH_DONE') {
+        cleanup();
         resolve(data.metrics as RuntimeResult);
+      } else if (data.type === 'BENCH_ERROR') {
+        cleanup();
+        reject(new Error(`${key}: ${data.error ?? 'Unknown error'}`));
       }
     }
 
     window.addEventListener('message', onMsg);
-    iframe.contentWindow.postMessage({ type: 'RUN_BENCH', requestId, runs, rowCount }, '*');
+    sendRun();
   });
 }
 
@@ -317,10 +336,10 @@ function renderLevelView(): string {
 
   const heading =
     lv === 'core'
-      ? 'Level 1: Base / Core Benchmark Suite'
+      ? 'Core Benchmark Suite'
       : lv === 'vue'
-        ? 'Level 2: Vue 3 UI Benchmark Suite'
-        : 'Level 3: React 19 UI Benchmark Suite';
+        ? 'Vue UI Benchmark Suite'
+        : 'React UI Benchmark Suite';
 
   const subtitle = fws.map((f) => `<strong>${f.name}</strong>`).join(', ');
 
@@ -634,13 +653,13 @@ function render() {
       <div class="bm-brand">
         <span class="bm-brand__dot"></span>
         <span>UI Framework Benchmark Suite</span>
-        <span class="j-badge" data-size="sm" data-tone="neutral">All 3 Levels · :5174</span>
+        <span class="j-badge" data-size="sm" data-tone="neutral">Core · Vue · React · :5174</span>
       </div>
 
       <div class="j-segmented" role="radiogroup" aria-label="Benchmark level">
-        <button type="button" class="j-segmented__item" data-level="core" aria-checked="${state.level === 'core'}">Level 1 · Base / Core</button>
-        <button type="button" class="j-segmented__item" data-level="vue" aria-checked="${state.level === 'vue'}">Level 2 · Vue 3</button>
-        <button type="button" class="j-segmented__item" data-level="react" aria-checked="${state.level === 'react'}">Level 3 · React 19</button>
+        <button type="button" class="j-segmented__item" data-level="core" aria-checked="${state.level === 'core'}">Core</button>
+        <button type="button" class="j-segmented__item" data-level="vue" aria-checked="${state.level === 'vue'}">Vue</button>
+        <button type="button" class="j-segmented__item" data-level="react" aria-checked="${state.level === 'react'}">React</button>
       </div>
 
       <div class="j-inline" data-gap="related">

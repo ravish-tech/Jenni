@@ -328,9 +328,9 @@ async function main() {
   await fs.mkdir(GEN_DIR, { recursive: true });
 
   // =========================================================================
-  // LEVEL 1: BASE / CORE
+  // TIER: CORE
   // =========================================================================
-  console.log('⚡ [Level 1/3] Analyzing Base / Core frameworks (jenni-core, Bootstrap 5, Tailwind+DaisyUI, Shoelace)...');
+  console.log('⚡ [Core] Analyzing Core frameworks (jenni-core, Bootstrap 5, Tailwind+DaisyUI, Shoelace)...');
 
   const jenniKitCssEntry = path.join(TMP_DIR, 'jenni-kit.css');
   await fs.writeFile(
@@ -737,9 +737,9 @@ async function main() {
   ];
 
   // =========================================================================
-  // LEVEL 2: VUE 3 WRAPPERS & UI FRAMEWORKS
+  // TIER: VUE
   // =========================================================================
-  console.log('⚡ [Level 2/3] Analyzing Vue 3 UI libraries (jenni-vue, Vuetify 3, PrimeVue 4, Element Plus)...');
+  console.log('⚡ [Vue] Analyzing Vue 3 UI libraries (jenni-vue, Vuetify 3, PrimeVue 4, Element Plus)...');
 
   const vueRuntimeEntry = `
     import { createApp, ref, computed, watch, h, nextTick } from 'vue';
@@ -996,9 +996,9 @@ async function main() {
   ];
 
   // =========================================================================
-  // LEVEL 3: REACT 19 WRAPPERS & UI FRAMEWORKS
+  // TIER: REACT
   // =========================================================================
-  console.log('⚡ [Level 3/3] Analyzing React 19 UI libraries (jenni-react, MUI, Ant Design, Radix Themes)...');
+  console.log('⚡ [React] Analyzing React 19 UI libraries (jenni-react, MUI, Ant Design, Radix Themes)...');
 
   const reactExt = ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client'];
 
@@ -1214,13 +1214,13 @@ async function main() {
     levels: {
       core: {
         id: 'core',
-        title: 'Level 1 · Base / Core',
+        title: 'Core',
         runtimeBase: null,
         frameworks: coreFrameworks,
       },
       vue: {
         id: 'vue',
-        title: 'Level 2 · Vue 3',
+        title: 'Vue',
         runtimeBase: {
           package: `vue@${resolvePkgVersion('vue')}`,
           ...vueRuntimeStats,
@@ -1229,7 +1229,7 @@ async function main() {
       },
       react: {
         id: 'react',
-        title: 'Level 3 · React 19',
+        title: 'React',
         runtimeBase: {
           package: `react@${resolvePkgVersion('react')} + react-dom@${resolvePkgVersion('react-dom')}`,
           ...reactRuntimeStats,
@@ -1242,9 +1242,9 @@ async function main() {
   await fs.writeFile(path.join(GEN_DIR, 'static-metrics.json'), JSON.stringify(report, null, 2));
   await fs.rm(TMP_DIR, { recursive: true, force: true });
 
-  printLevelTable('Level 1: Base / Core', coreFrameworks);
-  printLevelTable('Level 2: Vue 3 (UI only)', vueFrameworks);
-  printLevelTable('Level 3: React 19 (UI only)', reactFrameworks);
+  printLevelTable('Core (CSS + JS)', coreFrameworks);
+  printLevelTable('Vue (UI only)', vueFrameworks);
+  printLevelTable('React (UI only)', reactFrameworks);
   console.log('');
 }
 

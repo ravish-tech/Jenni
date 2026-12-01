@@ -340,6 +340,7 @@ function unmountActive() {
                 open: open.value,
                 'onUpdate:open': (v: boolean) => (open.value = v),
                 title: 'Bench Dialog',
+                teleport: false,
               },
               () => 'Dialog payload',
             ),

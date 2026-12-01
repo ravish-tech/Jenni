@@ -27,7 +27,7 @@
 
         const script = document.createElement('script');
         script.src = './sandboxes/' + assetBase + '.js';
-        script.defer = true;
+        script.async = false;
         document.head.appendChild(script);
       })();
     </script>
@@ -45,9 +45,25 @@
       const level = window.__level;
       const fw = window.__fw;
       const stage = document.getElementById('stage');
+      const activeRequests = new Set();
 
       function nextFrame() {
-        return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return new Promise((resolve) => {
+          let settled = false;
+          const done = () => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          };
+          const fallback = setTimeout(done, 32);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              clearTimeout(fallback);
+              done();
+            }),
+          );
+        });
       }
 
       function countDeepNodes(root) {
@@ -157,9 +173,19 @@
         }
 
         if (msg.type === 'RUN_BENCH') {
-          await waitReady();
-          const adapter = window.__benchAdapter;
-          const runs = msg.runs || 5;
+          if (activeRequests.has(msg.requestId)) {
+            parent.postMessage({ type: 'BENCH_ACK', requestId: msg.requestId, level, fw }, '*');
+            return;
+          }
+          activeRequests.add(msg.requestId);
+          parent.postMessage({ type: 'BENCH_ACK', requestId: msg.requestId, level, fw }, '*');
+          try {
+            await waitReady();
+            const adapter = window.__benchAdapter;
+            if (!adapter) {
+              throw new Error(`Adapter failed to initialize for ${level}/${fw}`);
+            }
+            const runs = msg.runs || 5;
 
           if (adapter?.mode === 'component') {
             const rowCount = msg.rowCount || 400;
@@ -383,6 +409,20 @@
             },
             '*',
           );
+          } catch (err) {
+            parent.postMessage(
+              {
+                type: 'BENCH_ERROR',
+                requestId: msg.requestId,
+                level,
+                fw,
+                error: err && err.message ? err.message : String(err),
+              },
+              '*',
+            );
+          } finally {
+            activeRequests.delete(msg.requestId);
+          }
         }
       });
 

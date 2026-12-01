@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   JBadge,
   JButton,
@@ -115,6 +115,14 @@ const runnerRefs = new Map<string, HTMLIFrameElement>();
 const runnerLoaded = new Set<string>();
 const runnerLoadWaiters = new Map<string, Array<() => void>>();
 const parityRefs = new Map<string, HTMLIFrameElement>();
+let activeSuiteController: AbortController | null = null;
+let activeSuiteSeq = 0;
+
+const LEVEL_NAMES: Record<LevelId, string> = {
+  core: 'Core',
+  vue: 'Vue',
+  react: 'React',
+};
 
 function rtKey(lv: LevelId, fw: string) {
   return `${lv}:${fw}`;
@@ -122,6 +130,16 @@ function rtKey(lv: LevelId, fw: string) {
 
 function getRt(fw: string, lv: LevelId = level.value): RuntimeResult | undefined {
   return runtime[rtKey(lv, fw)];
+}
+
+function markRunnerReady(lv: LevelId, fw: string) {
+  const key = rtKey(lv, fw);
+  runnerLoaded.add(key);
+  const list = runnerLoadWaiters.get(key);
+  if (list) {
+    runnerLoadWaiters.delete(key);
+    list.forEach((fn) => fn());
+  }
 }
 
 function setRunnerRef(lv: LevelId, fw: string, el: unknown) {
@@ -135,22 +153,39 @@ function setRunnerRef(lv: LevelId, fw: string, el: unknown) {
 }
 
 function onRunnerLoad(lv: LevelId, fw: string) {
-  const key = rtKey(lv, fw);
-  runnerLoaded.add(key);
-  const list = runnerLoadWaiters.get(key);
-  if (list) {
-    runnerLoadWaiters.delete(key);
-    list.forEach((fn) => fn());
+  markRunnerReady(lv, fw);
+}
+
+function onGlobalBootMessage(event: MessageEvent) {
+  const data = event.data;
+  if (data?.type === 'SANDBOX_BOOTED' && data.level && data.fw) {
+    markRunnerReady(data.level as LevelId, String(data.fw));
   }
 }
 
-function waitForRunnerLoad(key: string): Promise<void> {
+function waitForRunnerLoad(key: string, signal?: AbortSignal): Promise<void> {
   if (runnerLoaded.has(key)) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(resolve, 4000);
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = window.setTimeout(() => {
+      cleanup();
+      resolve();
+    }, 5000);
+    signal?.addEventListener('abort', onAbort, { once: true });
     const list = runnerLoadWaiters.get(key) ?? [];
     list.push(() => {
-      window.clearTimeout(timer);
+      cleanup();
       resolve();
     });
     runnerLoadWaiters.set(key, list);
@@ -285,35 +320,71 @@ function compositeScore(fwId: string): number {
   return Math.min(100, Math.round(bundleScore + capScore + hygieneScore + rtScore));
 }
 
-async function runSingleSandbox(lv: LevelId, fw: string): Promise<RuntimeResult> {
+async function runSingleSandbox(
+  lv: LevelId,
+  fw: string,
+  signal: AbortSignal,
+): Promise<RuntimeResult> {
   const key = rtKey(lv, fw);
-  await waitForRunnerLoad(key);
+  await waitForRunnerLoad(key, signal);
   const iframe = runnerRefs.get(key);
   if (!iframe?.contentWindow) {
     throw new Error(`Missing sandbox iframe for ${lv}/${fw}`);
   }
   const rowCount = lv === 'core' ? 600 : 400;
   return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
     const requestId = `${key}-${Date.now()}-${Math.random()}`;
-    const timer = window.setTimeout(() => {
+    let acked = false;
+
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      window.clearInterval(retryTimer);
       window.removeEventListener('message', onMsg);
+      signal.removeEventListener('abort', onAbort);
+    };
+
+    const onAbort = () => {
+      cleanup();
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+
+    const timer = window.setTimeout(() => {
+      cleanup();
       reject(new Error(`Sandbox timeout on ${lv}/${fw}`));
     }, 30000);
 
+    function sendRunMessage() {
+      if (acked || signal.aborted) return;
+      iframe?.contentWindow?.postMessage(
+        { type: 'RUN_BENCH', requestId, runs: runs.value, rowCount },
+        '*',
+      );
+    }
+
+    const retryTimer = window.setInterval(sendRunMessage, 400);
+
     function onMsg(event: MessageEvent) {
       const data = event.data;
-      if (data?.type === 'BENCH_DONE' && data.requestId === requestId) {
-        window.clearTimeout(timer);
-        window.removeEventListener('message', onMsg);
+      if (!data || data.requestId !== requestId) return;
+      if (data.type === 'BENCH_ACK') {
+        acked = true;
+        window.clearInterval(retryTimer);
+      } else if (data.type === 'BENCH_DONE') {
+        cleanup();
         resolve(data.metrics as RuntimeResult);
+      } else if (data.type === 'BENCH_ERROR') {
+        cleanup();
+        reject(new Error(`${lv}/${fw}: ${data.error ?? 'Unknown error'}`));
       }
     }
 
+    signal.addEventListener('abort', onAbort, { once: true });
     window.addEventListener('message', onMsg);
-    iframe.contentWindow!.postMessage(
-      { type: 'RUN_BENCH', requestId, runs: runs.value, rowCount },
-      '*',
-    );
+    sendRunMessage();
   });
 }
 
@@ -324,32 +395,46 @@ async function fetchMetrics() {
 }
 
 async function runRuntimeSuite() {
-  if (running.value || !frameworks.value.length) return;
+  if (!frameworks.value.length) return;
+  activeSuiteController?.abort();
+  const controller = new AbortController();
+  activeSuiteController = controller;
+  const seq = ++activeSuiteSeq;
+
   const targetLevel = level.value;
   const fws = [...frameworks.value];
   running.value = true;
   try {
     await nextTick();
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 80));
     for (const f of fws) {
-      if (level.value !== targetLevel) break;
+      if (controller.signal.aborted || level.value !== targetLevel) break;
       statusText.value = `Measuring ${f.name} (${runs.value}× median)…`;
-      runtime[rtKey(targetLevel, f.id)] = await runSingleSandbox(targetLevel, f.id);
+      runtime[rtKey(targetLevel, f.id)] = await runSingleSandbox(
+        targetLevel,
+        f.id,
+        controller.signal,
+      );
     }
-    if (level.value === targetLevel) {
-      statusText.value = `Completed ${runs.value}× median across 4 ${targetLevel.toUpperCase()} sandboxes`;
+    if (!controller.signal.aborted && level.value === targetLevel) {
+      statusText.value = `Completed ${runs.value}× median across 4 ${LEVEL_NAMES[targetLevel]} sandboxes`;
     }
   } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return;
+    if (controller.signal.aborted) return;
     statusText.value = `Benchmark error: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
-    running.value = false;
+    if (seq === activeSuiteSeq) {
+      running.value = false;
+    }
   }
 }
 
 async function rebuildAndRunAll() {
-  if (running.value || analyzing.value) return;
+  if (analyzing.value) return;
+  activeSuiteController?.abort();
   analyzing.value = true;
-  statusText.value = 'Recompiling Core, Vue 3 & React 19 production bundles…';
+  statusText.value = 'Recompiling Core, Vue & React production bundles…';
   try {
     const res = await fetch(`${API_BASE}/analyze`, { method: 'POST' });
     if (!res.ok) throw new Error(`Analyze failed (${res.status})`);
@@ -357,7 +442,7 @@ async function rebuildAndRunAll() {
     runnerLoaded.clear();
     sandboxCacheBust.value = Date.now();
     await nextTick();
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 200));
   } catch (err) {
     statusText.value = `Analyze error: ${err instanceof Error ? err.message : String(err)}`;
     analyzing.value = false;
@@ -412,26 +497,34 @@ watch(
 );
 
 watch(level, async (nextLv) => {
+  activeSuiteController?.abort();
   await nextTick();
   syncParityThemes();
   const allMeasured = frameworks.value.every((f) => !!runtime[rtKey(nextLv, f.id)]);
-  if (!allMeasured && !running.value) {
+  if (!allMeasured) {
     await runRuntimeSuite();
-  } else if (allMeasured) {
-    statusText.value = `Ready · ${nextLv.toUpperCase()} (${runs.value}× median cached)`;
+  } else {
+    running.value = false;
+    statusText.value = `Ready · ${LEVEL_NAMES[nextLv]} (${runs.value}× median cached)`;
   }
 });
 
 onMounted(async () => {
+  window.addEventListener('message', onGlobalBootMessage);
   await fetchMetrics();
   await runRuntimeSuite();
   syncParityThemes();
 });
 
+onBeforeUnmount(() => {
+  activeSuiteController?.abort();
+  window.removeEventListener('message', onGlobalBootMessage);
+});
+
 const levelOptions = [
-  { value: 'core', label: 'Level 1 · Base / Core' },
-  { value: 'vue', label: 'Level 2 · Vue 3' },
-  { value: 'react', label: 'Level 3 · React 19' },
+  { value: 'core', label: 'Core' },
+  { value: 'vue', label: 'Vue' },
+  { value: 'react', label: 'React' },
 ];
 
 const bundleOptions = [

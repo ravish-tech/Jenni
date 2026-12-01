@@ -4820,12 +4820,14 @@ a.pg-note__where:hover { color: var(--j-fg); }
 /* ---------------------------------------------------------------- Benchmarks Page */
 .pg-bench__runners {
   position: fixed;
-  left: -9999px;
+  left: 0;
   top: 0;
   width: 1200px;
   height: 800px;
-  opacity: 0;
+  opacity: 0.001;
+  z-index: -1;
   pointer-events: none;
+  contain: strict;
 }
 
 .pg-bench__kpi-label {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T18:16:24.033Z",
+  "generatedAt": "2026-12-01T18:45:54.931Z",
   "level": "core",
   "frameworks": [
     {
@@ -286,7 +286,7 @@
   "levels": {
     "core": {
       "id": "core",
-      "title": "Level 1 · Base / Core",
+      "title": "Core",
       "runtimeBase": null,
       "frameworks": [
         {
@@ -573,7 +573,7 @@
     },
     "vue": {
       "id": "vue",
-      "title": "Level 2 · Vue 3",
+      "title": "Vue",
       "runtimeBase": {
         "package": "vue@3.5.45",
         "min": 86322,
@@ -885,7 +885,7 @@
     },
     "react": {
       "id": "react",
-      "title": "Level 3 · React 19",
+      "title": "React",
       "runtimeBase": {
         "package": "react@19.3.1 + react-dom@19.3.1",
         "min": 297728,
