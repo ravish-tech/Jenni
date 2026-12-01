@@ -18,6 +18,7 @@ export interface JToolbarProps {
   sticky?: boolean;
   translucent?: boolean;
   wrap?: boolean;
+  overflow?: boolean;
   loop?: boolean;
   ariaLabel?: string;
 }
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<JToolbarProps>(), {
   orientation: 'horizontal',
   border: 'bottom',
   surface: 1,
+  overflow: false,
   loop: true,
   ariaLabel: 'Toolbar',
 });
@@ -59,13 +61,14 @@ function bindToolbar() {
   cleanup = createToolbar(el, {
     orientation: props.orientation,
     loop: props.loop,
+    overflow: props.overflow,
   });
 }
 
 onMounted(bindToolbar);
 
 watch(
-  () => [props.orientation, props.loop],
+  () => [props.orientation, props.loop, props.overflow, props.wrap],
   () => bindToolbar(),
   { flush: 'post' },
 );
@@ -91,6 +94,7 @@ onBeforeUnmount(() => {
     :data-sticky="sticky ? '' : undefined"
     :data-translucent="translucent ? '' : undefined"
     :data-wrap="wrap ? '' : undefined"
+    :data-overflow="overflow ? '' : undefined"
   >
     <template v-if="hasSectionSlots">
       <div

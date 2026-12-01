@@ -5,13 +5,16 @@ import {
   clearRegisteredIcons,
   isSvgIconDefinition,
   listBuiltinIcons,
+  parseFontIcon,
   parseSvgIcon,
   registerIcons,
   resolveIcon,
+  type FontIconDefinition,
   type IconDefinition,
   type IconMap,
   type IconRegistrySource,
   type IconResolverFn,
+  type ParsedFontIcon,
   type ParsedSvgIcon,
   type SvgIconDefinition,
 } from 'jenni-core/behaviors/icon.js';
@@ -27,7 +30,7 @@ export type JIconRegistrySource = IconRegistrySource<Component>;
 export type JIconResolver = JIconResolverFn;
 export type JIconSource = JIconRegistrySource;
 
-export const JIconKey: InjectionKey<JIconResolverFn> = Symbol('JIconRegistry');
+export const JIconKey: InjectionKey<JIconRegistrySource> = Symbol('JIconRegistry');
 
 function lookupVueIcon(
   source: JIconRegistrySource,
@@ -49,11 +52,11 @@ function lookupVueIcon(
  * `BUILTIN_ICONS`.
  */
 export function provideIcons(iconsOrResolver: JIconRegistrySource): void {
-  const parentResolver = inject(JIconKey, undefined);
+  const parentSource = inject(JIconKey, undefined);
   const chained: JIconResolverFn = (name: string) => {
     const local = lookupVueIcon(iconsOrResolver, name);
     if (local != null) return local;
-    return parentResolver ? parentResolver(name) : undefined;
+    return parentSource ? lookupVueIcon(parentSource, name) : undefined;
   };
   provide(JIconKey, chained);
 }
@@ -63,13 +66,16 @@ export {
   clearRegisteredIcons,
   isSvgIconDefinition,
   listBuiltinIcons,
+  parseFontIcon,
   parseSvgIcon,
   registerIcons,
   resolveIcon,
+  type FontIconDefinition,
   type IconDefinition,
   type IconMap,
   type IconRegistrySource,
   type IconResolverFn,
+  type ParsedFontIcon,
   type ParsedSvgIcon,
   type SvgIconDefinition,
 };

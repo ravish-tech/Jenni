@@ -18,14 +18,25 @@ let closeCurrent = null;
  * @typedef {{ loop?: boolean, manageChecked?: boolean }} ContextMenuOptions
  * @typedef {{
  *   keyboard?: boolean,
+ *   focusFirst?: boolean,
+ *   context?: any,
  *   anchor?: HTMLElement | null,
  *   returnFocusTo?: HTMLElement | null,
  * }} ContextMenuOpenAtOptions
  * @typedef {{
  *   keyboard?: boolean,
+ *   focusFirst?: boolean,
+ *   context?: any,
  *   align?: 'point' | 'bottom-start',
  *   returnFocusTo?: HTMLElement | null,
  * }} ContextMenuOpenForOptions
+ * @typedef {{
+ *   x: number,
+ *   y: number,
+ *   focusFirst: boolean,
+ *   context: any,
+ *   anchor: HTMLElement | null,
+ * }} ContextMenuOpenDetail
  * @typedef {{
  *   nativeEvent?: Event,
  *   preventDefault: () => void,
@@ -166,12 +177,13 @@ export function createContextMenu(target, menu, options = {}) {
    */
   const openAt = (x, y, opts) => {
     const normalized = typeof opts === 'boolean' ? { keyboard: opts } : opts || {};
-    const keyboard = Boolean(normalized.keyboard);
+    const keyboard = Boolean(normalized.focusFirst ?? normalized.keyboard);
     const wasOpen = isOpen();
 
     if (!wasOpen) {
       const currentActive =
         typeof document !== 'undefined' &&
+        typeof HTMLElement !== 'undefined' &&
         document.activeElement instanceof HTMLElement &&
         document.activeElement !== document.body
           ? document.activeElement
@@ -187,11 +199,27 @@ export function createContextMenu(target, menu, options = {}) {
     if (closeCurrent && closeCurrent !== close) closeCurrent();
     focusFirstOnOpen = keyboard;
 
+    const emitOpenEvent = () => {
+      menu.dispatchEvent(
+        new CustomEvent('j-open', {
+          bubbles: false,
+          detail: {
+            x: Math.round(x),
+            y: Math.round(y),
+            focusFirst: keyboard,
+            context: normalized.context,
+            anchor: activeAnchor,
+          },
+        }),
+      );
+    };
+
     if (wasOpen) {
       hideSubmenus();
       placeAt(x, y);
       if (keyboard) focus(items()[0]);
       else menu.focus({ preventScroll: true });
+      emitOpenEvent();
       return;
     }
 
@@ -211,6 +239,7 @@ export function createContextMenu(target, menu, options = {}) {
     });
     if (keyboard) focus(items()[0]);
     else menu.focus({ preventScroll: true });
+    emitOpenEvent();
   };
 
   /**
@@ -221,9 +250,10 @@ export function createContextMenu(target, menu, options = {}) {
   const openFor = (anchorEl, opts = {}) => {
     if (!anchorEl) return;
     const align = opts.align ?? 'bottom-start';
-    const keyboard = opts.keyboard ?? true;
+    const keyboard = opts.focusFirst ?? opts.keyboard ?? true;
     const currentActive =
       typeof document !== 'undefined' &&
+      typeof HTMLElement !== 'undefined' &&
       document.activeElement instanceof HTMLElement &&
       document.activeElement !== document.body
         ? document.activeElement
@@ -236,6 +266,8 @@ export function createContextMenu(target, menu, options = {}) {
 
     openAt(x, y, {
       keyboard,
+      focusFirst: keyboard,
+      context: opts.context,
       anchor: anchorEl,
       returnFocusTo,
     });

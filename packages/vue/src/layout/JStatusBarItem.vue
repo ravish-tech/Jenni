@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import JIcon from '../display/JIcon.vue';
+import JTooltip from '../overlay/JTooltip.vue';
 import type { JLayoutTone } from './types';
 
 export interface JStatusBarItemProps {
@@ -11,6 +12,7 @@ export interface JStatusBarItemProps {
   interactive?: boolean;
   href?: string;
   title?: string;
+  tooltip?: string;
   disabled?: boolean;
   /** Render a trailing vertical separator rule after this item. */
   separator?: boolean;
@@ -31,7 +33,28 @@ const isButton = computed(() => tag.value === 'button');
 </script>
 
 <template>
+  <JTooltip v-if="tooltip" :content="tooltip">
+    <component
+      :is="tag"
+      class="j-statusbar__item"
+      :type="isButton ? 'button' : undefined"
+      :href="href"
+      :title="title"
+      :disabled="isButton && disabled ? true : undefined"
+      :aria-disabled="!isButton && disabled ? 'true' : undefined"
+      :data-tone="tone"
+      :data-interactive="interactive && !isButton && !href ? '' : undefined"
+      v-bind="$attrs"
+    >
+      <span v-if="dot" class="j-statusbar__dot" aria-hidden="true" />
+      <slot name="icon">
+        <JIcon v-if="icon" :name="icon" />
+      </slot>
+      <slot />
+    </component>
+  </JTooltip>
   <component
+    v-else
     :is="tag"
     class="j-statusbar__item"
     :type="isButton ? 'button' : undefined"
@@ -45,7 +68,7 @@ const isButton = computed(() => tag.value === 'button');
   >
     <span v-if="dot" class="j-statusbar__dot" aria-hidden="true" />
     <slot name="icon">
-      <JIcon v-if="icon" :name="icon" size="xs" />
+      <JIcon v-if="icon" :name="icon" />
     </slot>
     <slot />
   </component>

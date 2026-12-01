@@ -884,7 +884,7 @@ async function main() {
   ]);
 
   await Promise.all([
-    fs.writeFile(path.join(SANDBOX_DIR, 'vue-jenni.css'), jenniFullCss),
+    fs.writeFile(path.join(SANDBOX_DIR, 'vue-jenni.css'), sbVueJenni.cssBuf.byteLength ? sbVueJenni.cssBuf : jenniKitCss),
     fs.writeFile(path.join(SANDBOX_DIR, 'vue-jenni.js'), sbVueJenni.jsBuf),
     fs.writeFile(path.join(SANDBOX_DIR, 'vue-vuetify.css'), sbVueVuetify.cssBuf),
     fs.writeFile(path.join(SANDBOX_DIR, 'vue-vuetify.js'), sbVueVuetify.jsBuf),
@@ -1097,7 +1097,7 @@ async function main() {
   ]);
 
   await Promise.all([
-    fs.writeFile(path.join(SANDBOX_DIR, 'react-jenni.css'), jenniFullCss),
+    fs.writeFile(path.join(SANDBOX_DIR, 'react-jenni.css'), sbReactJenni.cssBuf.byteLength ? sbReactJenni.cssBuf : jenniKitCss),
     fs.writeFile(path.join(SANDBOX_DIR, 'react-jenni.js'), sbReactJenni.jsBuf),
     fs.writeFile(path.join(SANDBOX_DIR, 'react-mui.css'), sbReactMui.cssBuf.byteLength ? sbReactMui.cssBuf : Buffer.from('/* runtime Emotion CSS-in-JS */')),
     fs.writeFile(path.join(SANDBOX_DIR, 'react-mui.js'), sbReactMui.jsBuf),

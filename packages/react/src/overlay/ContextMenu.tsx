@@ -15,6 +15,7 @@ import {
   type ContextMenuController,
   type ContextMenuEventLike,
   type ContextMenuOpenAtOptions,
+  type ContextMenuOpenDetail,
   type ContextMenuOpenForOptions,
 } from 'jenni-core/behaviors/context-menu.js';
 import { cx, mergeRefs, useControllable, type ContextMenuHandle } from './types';
@@ -41,6 +42,7 @@ export interface ContextMenuProps
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onOpen?: (detail: ContextMenuOpenDetail) => void;
   onSelect?: (event: CustomEvent) => void;
   loop?: boolean;
   disabled?: boolean;
@@ -56,6 +58,7 @@ export const ContextMenu = forwardRef<ContextMenuHandle, ContextMenuProps>(funct
     open,
     defaultOpen,
     onOpenChange,
+    onOpen,
     onSelect,
     loop = true,
     disabled,
@@ -76,6 +79,8 @@ export const ContextMenu = forwardRef<ContextMenuHandle, ContextMenuProps>(funct
   const hasTrigger = trigger != null;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
 
   const hide = useCallback(() => {
     if (ctrlRef.current) {
@@ -163,8 +168,14 @@ export const ContextMenu = forwardRef<ContextMenuHandle, ContextMenuProps>(funct
     const menu = menuElRef.current;
     if (!menu) return;
     const listener = (e: Event) => onSelectRef.current?.(e as CustomEvent);
+    const openListener = (e: Event) =>
+      onOpenRef.current?.((e as CustomEvent<ContextMenuOpenDetail>).detail);
     menu.addEventListener('j-select', listener);
-    return () => menu.removeEventListener('j-select', listener);
+    menu.addEventListener('j-open', openListener);
+    return () => {
+      menu.removeEventListener('j-select', listener);
+      menu.removeEventListener('j-open', openListener);
+    };
   }, []);
 
   useEffect(() => {

@@ -119,16 +119,27 @@ export interface JContainerProps {
   padded?: boolean;
 }
 
-export interface JListProps {
+export interface JListProps<T = any> {
   as?: string | object;
   variant?: JListVariant;
   lines?: JListLines;
   insetDivider?: boolean;
   tone?: JLayoutTone;
+  /** Enable virtualized viewport rendering when passing large `items` arrays. */
+  virtual?: boolean;
+  items?: T[];
+  itemHeight?: number | ((index: number) => number);
+  estimateHeight?: number;
+  height?: number | string;
+  overscan?: number;
+  keyField?: string | ((item: T, index: number) => string | number);
+  followOutput?: boolean | 'smooth';
 }
 
 export interface JListItemProps {
   as?: string | object;
+  /** Leading icon name resolved via JIcon / icon registry. */
+  icon?: string;
   title?: string;
   description?: string;
   lines?: JListLines;

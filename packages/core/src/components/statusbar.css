@@ -200,6 +200,31 @@
     background-color: color-mix(in oklch, var(--j-accent-fg) 28%, transparent);
   }
 
+  /* Automatic separators between adjacent items when no manual .j-statusbar__sep is used */
+  :where(.j-statusbar:not([data-separators="false"]))
+    :where(.j-statusbar__section:not(:has(> .j-statusbar__sep)))
+    > :where(.j-statusbar__item + .j-statusbar__item, .j-statusbar__item ~ .j-statusbar__item) {
+    position: relative;
+    margin-inline-start: calc(4px * var(--j-density));
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: calc(-2.5px * var(--j-density) - 0.5px);
+      inset-block-start: 50%;
+      transform: translateY(-50%);
+      inline-size: 1px;
+      block-size: calc(12px * var(--j-density));
+      background-color: var(--j-border-strong);
+      pointer-events: none;
+    }
+  }
+  :where(.j-statusbar[data-variant="accent"]:not([data-separators="false"]))
+    :where(.j-statusbar__section:not(:has(> .j-statusbar__sep)))
+    > :where(.j-statusbar__item + .j-statusbar__item, .j-statusbar__item ~ .j-statusbar__item)::before {
+    background-color: color-mix(in oklch, var(--j-accent-fg) 28%, transparent);
+  }
+
   :where(.j-statusbar__dot) {
     flex-shrink: 0;
     inline-size: 6px;

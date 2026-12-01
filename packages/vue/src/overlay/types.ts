@@ -104,6 +104,8 @@ export interface JCommandPaletteProps {
   ariaLabel?: string;
   breadcrumbs?: string[];
   filter?: (item: CommandItem, query: string) => boolean;
+  /** Teleport target for the modal `<dialog>` (default: `'body'`; `false` renders in place). */
+  teleport?: boolean | string | HTMLElement;
 }
 
 export interface TabsContextValue {

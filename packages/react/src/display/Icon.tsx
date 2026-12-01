@@ -16,17 +16,21 @@ import {
   clearRegisteredIcons,
   isSvgIconDefinition,
   listBuiltinIcons,
+  parseFontIcon,
   parseSvgIcon,
   registerIcons,
   resolveIcon,
   sanitizeSvgMarkup,
+  type FontIconDefinition,
   type IconDefinition,
   type IconMap,
   type IconRegistrySource,
   type IconResolverFn,
+  type ParsedFontIcon,
   type ParsedSvgIcon,
   type SvgIconDefinition,
 } from 'jenni-core/behaviors/icon.js';
+import { useJenniConfig } from '../composables/JenniProvider';
 import type { DisplayTone } from './types';
 
 export type IconPresetSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -120,6 +124,7 @@ export function Icon({
   ...rest
 }: IconProps) {
   const contextResolver = useContext(IconContext);
+  const jenniConfig = useJenniConfig();
 
   const isPreset = typeof size === 'string' && PRESET_SIZES.has(size);
   const dataSize = isPreset ? (size as IconPresetSize) : undefined;
@@ -137,8 +142,11 @@ export function Icon({
   }
 
   const hasLabel = Boolean(label && label.trim().length > 0);
-  const resolved = name ? resolveIcon<ReactIconEntry>(name, contextResolver) : null;
+  const resolved = name
+    ? resolveIcon<ReactIconEntry>(name, contextResolver ?? jenniConfig?.icon ?? null)
+    : null;
   const svgDef = resolved ? parseSvgIcon(resolved) : null;
+  const fontDef = resolved && !svgDef ? parseFontIcon(resolved) : null;
 
   let content: ReactNode = children;
   if (svgDef) {
@@ -155,6 +163,8 @@ export function Icon({
         dangerouslySetInnerHTML={{ __html: svgDef.body }}
       />
     );
+  } else if (fontDef) {
+    content = <i className={`j-icon__glyph ${fontDef.className}`} aria-hidden="true" />;
   } else if (resolved) {
     if (isValidElement(resolved)) {
       content = resolved;
@@ -186,14 +196,17 @@ export {
   clearRegisteredIcons,
   isSvgIconDefinition,
   listBuiltinIcons,
+  parseFontIcon,
   parseSvgIcon,
   registerIcons,
   resolveIcon,
   sanitizeSvgMarkup,
+  type FontIconDefinition,
   type IconDefinition,
   type IconMap,
   type IconRegistrySource,
   type IconResolverFn,
+  type ParsedFontIcon,
   type ParsedSvgIcon,
   type SvgIconDefinition,
 };

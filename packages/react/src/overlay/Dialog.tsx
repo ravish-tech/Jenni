@@ -5,7 +5,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type ComponentProps,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -13,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { bindDialogDefaultAction, lightDismiss } from 'jenni-core/behaviors/dialog.js';
+import { useTeleportPortal } from '../composables/JenniProvider';
 import { cx, mergeRefs, sizeAttr, useControllable, type OverlaySize } from './types';
 
 declare module 'jenni-core/behaviors/dialog.js' {
@@ -96,23 +96,7 @@ export function Dialog({
   const defaultActionRef = useRef(defaultAction);
   defaultActionRef.current = defaultAction;
   const [isOpen, setOpen] = useControllable(open, defaultOpen ?? false, onOpenChange);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const effectiveTeleport = teleport ?? portal ?? true;
-  const portalTarget =
-    effectiveTeleport !== false && mounted && typeof document !== 'undefined'
-      ? typeof effectiveTeleport === 'string'
-        ? document.querySelector(effectiveTeleport) ?? document.body
-        : typeof HTMLElement !== 'undefined' && effectiveTeleport instanceof HTMLElement
-          ? effectiveTeleport
-          : typeof HTMLElement !== 'undefined' && portal instanceof HTMLElement
-            ? portal
-            : document.body
-      : null;
+  const { shouldPortal, portalTarget, mounted } = useTeleportPortal(teleport, 'body', portal);
 
   const show = useCallback(() => {
     const el = dialogRef.current;
@@ -130,7 +114,7 @@ export function Dialog({
     const el = dialogRef.current;
     if (!el || !dismissible) return;
     return lightDismiss(el);
-  }, [dismissible, mounted, portalTarget, effectiveTeleport, portal]);
+  }, [dismissible, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -138,14 +122,14 @@ export function Dialog({
     return bindDialogDefaultAction(el, {
       defaultAction: () => defaultActionRef.current,
     });
-  }, [mounted, portalTarget, effectiveTeleport, portal]);
+  }, [mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (isOpen && !el.open) el.showModal();
     else if (!isOpen && el.open) el.close();
-  }, [isOpen, open, mounted, portalTarget, effectiveTeleport, portal]);
+  }, [isOpen, open, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     return () => {
@@ -175,7 +159,7 @@ export function Dialog({
           })
         : trigger;
 
-  if (effectiveTeleport !== false && (!mounted || !portalTarget)) {
+  if (shouldPortal && (!mounted || !portalTarget)) {
     return <>{renderedTrigger}</>;
   }
 
@@ -247,7 +231,7 @@ export function Dialog({
   return (
     <>
       {renderedTrigger}
-      {effectiveTeleport === false ? dialogNode : createPortal(dialogNode, portalTarget!)}
+      {!shouldPortal ? dialogNode : createPortal(dialogNode, portalTarget!)}
     </>
   );
 }

@@ -4,10 +4,12 @@ import {
   getSyntaxTheme,
   getTerminalTheme,
   getThemeTokens,
+  getToken,
   getXtermTheme,
   onThemeChange,
   resolveCssColor,
   type ChartPalette,
+  type GetTokenOptions,
   type OnThemeChangeOptions,
   type SyntaxTheme,
   type TerminalTheme,
@@ -27,6 +29,7 @@ import {
 } from 'jenni-core/behaviors/shortcuts.js';
 
 export {
+  getToken,
   resolveCssColor,
   getChartPalette,
   getSyntaxTheme,
@@ -42,6 +45,7 @@ export {
 };
 
 export type {
+  GetTokenOptions,
   ChartPalette,
   SyntaxTheme,
   TerminalTheme,
@@ -124,6 +128,17 @@ export function useThemeTokens(options: UseThemeTokensOptions = {}): ThemeTokens
 
   return tokens;
 }
+
+export const useJenniTheme = useThemeTokens;
+
+export {
+  JenniProvider,
+  resolveTeleportTarget,
+  useJenniConfig,
+  type JenniConfig,
+  type JenniProviderProps,
+} from './composables/JenniProvider';
+export { parseFontIcon } from 'jenni-core/behaviors/icon.js';
 
 /**
  * Register a tab- & visibility-aware keyboard shortcut tied to the React component lifecycle.

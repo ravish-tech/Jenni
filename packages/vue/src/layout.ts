@@ -34,7 +34,12 @@ export {
   type JStatusBarSize,
   type JStatusBarTextSize,
 } from './layout/JStatusBar.vue';
-export { default as JStatusBarItem, type JStatusBarItemProps } from './layout/JStatusBarItem.vue';
+export {
+  default as JStatusBarItem,
+  default as JStatusItem,
+  type JStatusBarItemProps,
+  type JStatusBarItemProps as JStatusItemProps,
+} from './layout/JStatusBarItem.vue';
 export {
   default as JStatusBarSeparator,
   type JStatusBarSeparatorProps,

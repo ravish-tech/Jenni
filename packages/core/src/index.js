@@ -17,6 +17,7 @@ import {
   initTimePickers,
   initColorPickers,
   initRichTextEditors,
+  initChoiceGrids,
   initToggles,
 } from './behaviors/forms.js';
 import {
@@ -61,6 +62,7 @@ export function initJenni(root = document) {
     initTimePickers(root),
     initColorPickers(root),
     initRichTextEditors(root),
+    initChoiceGrids(root),
     initToggles(root),
     initAvatars(root),
     initSparklines(root),

@@ -6,6 +6,17 @@ declare module 'jenni-core/behaviors/segmented.js' {
   export function initSegmented(root?: ParentNode): () => void;
 }
 
+declare module 'jenni-core/behaviors/choice-grid.js' {
+  export function getChoiceCards(root: HTMLElement): HTMLElement[];
+  export function syncChoiceTabStops(root: HTMLElement, preferredStop?: HTMLElement | null): void;
+  export function choiceGridKeydown(
+    root: HTMLElement,
+    event: KeyboardEvent,
+  ): { card: HTMLElement; value: string | undefined; select: boolean } | null;
+  export function createChoiceGrid(root: HTMLElement): () => void;
+  export function initChoiceGrids(root?: ParentNode): () => void;
+}
+
 declare module 'jenni-core/behaviors/number-input.js' {
   export interface NumberBounds {
     min?: number;

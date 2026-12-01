@@ -26,11 +26,13 @@ const initials = computed(() => {
 });
 
 const entityHue = computed<number | undefined>(() => {
-  if (props.tone) return undefined;
-  if (typeof props.colorSeed === 'string' && props.colorSeed.trim()) {
-    return getEntityHue(props.colorSeed.trim());
+  if (!props.colorSeed && !props.autoColor && props.tone !== 'auto') return undefined;
+  if (props.tone && props.tone !== 'auto') return undefined;
+  if (typeof props.colorSeed === 'string') {
+    const trimmed = props.colorSeed.trim();
+    if (trimmed) return getEntityHue(trimmed);
   }
-  if (props.colorSeed === true || props.autoColor === true) {
+  if (props.tone === 'auto' || props.colorSeed === true || props.autoColor === true) {
     const seed = (props.name || props.initials || props.alt || '').trim();
     if (seed) return getEntityHue(seed);
   }
@@ -45,7 +47,7 @@ const showImage = computed(() => !!props.src && state.value !== 'error');
     class="j-avatar"
     :data-size="size === 'md' ? undefined : size"
     :data-shape="shape === 'circle' ? undefined : shape"
-    :data-tone="tone"
+    :data-tone="tone && tone !== 'auto' ? tone : undefined"
     :data-entity-color="entityHue !== undefined ? '' : undefined"
     :style="entityHue !== undefined ? { '--j-entity-hue': String(entityHue) } : undefined"
     :role="showImage ? undefined : 'img'"

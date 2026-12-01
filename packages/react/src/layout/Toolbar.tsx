@@ -26,6 +26,7 @@ type ToolbarOwnProps<T extends ElementType> = {
   sticky?: boolean;
   translucent?: boolean;
   wrap?: boolean;
+  overflow?: boolean;
   loop?: boolean;
   ariaLabel?: string;
   start?: ReactNode;
@@ -47,6 +48,7 @@ export function Toolbar<T extends ElementType = 'div'>({
   sticky,
   translucent,
   wrap,
+  overflow = false,
   loop = true,
   ariaLabel,
   'aria-label': ariaLabelAttr,
@@ -63,8 +65,8 @@ export function Toolbar<T extends ElementType = 'div'>({
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    return createToolbar(el, { orientation, loop });
-  }, [orientation, loop]);
+    return createToolbar(el, { orientation, loop, overflow });
+  }, [orientation, loop, overflow, wrap]);
 
   const surfaceStr = String(surface);
   const surfaceAttr = surfaceStr === '1' ? undefined : surfaceStr;
@@ -86,6 +88,7 @@ export function Toolbar<T extends ElementType = 'div'>({
       data-sticky={sticky ? '' : undefined}
       data-translucent={translucent ? '' : undefined}
       data-wrap={wrap ? '' : undefined}
+      data-overflow={overflow ? '' : undefined}
     >
       {hasSections ? (
         <>

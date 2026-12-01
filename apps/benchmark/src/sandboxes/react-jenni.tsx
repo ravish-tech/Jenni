@@ -16,7 +16,6 @@ import {
   Input,
   Label,
   List,
-  ListItem,
   Progress,
   Select,
   Stack,
@@ -25,7 +24,7 @@ import {
   TabList,
   TabPanel,
   Tabs,
-} from 'jenni-react';
+} from 'jenni-react/styled';
 
 function applyTheme(dark: boolean, density = 'default') {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -218,23 +217,22 @@ function ParityApp() {
           {indices.map((i) => {
             const active = (i + step) % 2 === 0;
             return (
-              <ListItem
-                key={i}
-                title={`Service Node ${i}`}
-                description={`us-west-2 · gen-${step}`}
-                trailing={
-                  <>
-                    <Badge size="sm" tone={active ? 'success' : 'neutral'}>
-                      {active ? 'Live' : 'Idle'}
-                    </Badge>
-                    <Switch size="sm" checked={active} onChange={() => {}} aria-label="Active" />
-                    <Button size="sm" variant="outline" tone="neutral">
-                      Edit
-                    </Button>
-                    <Button size="sm">Deploy</Button>
-                  </>
-                }
-              />
+              <div key={i} className="j-list-item">
+                <div className="j-list-item__body">
+                  <div className="j-list-item__title">{`Service Node ${i}`}</div>
+                  <div className="j-list-item__description">{`us-west-2 · gen-${step}`}</div>
+                </div>
+                <div className="j-list-item__trailing">
+                  <Badge size="sm" tone={active ? 'success' : 'neutral'}>
+                    {active ? 'Live' : 'Idle'}
+                  </Badge>
+                  <Switch size="sm" checked={active} onChange={() => {}} aria-label="Active" />
+                  <Button size="sm" variant="outline" tone="neutral">
+                    Edit
+                  </Button>
+                  <Button size="sm">Deploy</Button>
+                </div>
+              </div>
             );
           })}
         </List>

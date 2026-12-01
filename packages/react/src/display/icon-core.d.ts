@@ -6,6 +6,15 @@ declare module 'jenni-core/behaviors/icon.js' {
     stroke?: string;
   }
 
+  export interface FontIconDefinition {
+    class?: string;
+    className?: string;
+  }
+
+  export interface ParsedFontIcon {
+    className: string;
+  }
+
   export interface ParsedSvgIcon {
     viewBox: string;
     body: string;
@@ -13,7 +22,11 @@ declare module 'jenni-core/behaviors/icon.js' {
     stroke?: string;
   }
 
-  export type IconDefinition<TComponent = unknown> = string | SvgIconDefinition | TComponent;
+  export type IconDefinition<TComponent = unknown> =
+    | string
+    | SvgIconDefinition
+    | FontIconDefinition
+    | TComponent;
   export type IconMap<TComponent = unknown> = Record<string, IconDefinition<TComponent>>;
   export type IconResolverFn<TComponent = unknown> = (
     name: string,
@@ -26,6 +39,7 @@ declare module 'jenni-core/behaviors/icon.js' {
 
   export function isSvgIconDefinition(def: unknown): def is string | SvgIconDefinition;
   export function sanitizeSvgMarkup(raw: string): string;
+  export function parseFontIcon(def: unknown): ParsedFontIcon | null;
   export function parseSvgIcon(def: unknown): Readonly<ParsedSvgIcon> | null;
   export function registerIcons<TComponent = unknown>(
     iconsOrResolver: IconRegistrySource<TComponent>,
@@ -34,6 +48,6 @@ declare module 'jenni-core/behaviors/icon.js' {
   export function resolveIcon<TComponent = unknown>(
     name: string | null | undefined,
     customResolver?: IconRegistrySource<TComponent> | null,
-  ): ParsedSvgIcon | TComponent | null;
+  ): ParsedSvgIcon | FontIconDefinition | TComponent | null;
   export function listBuiltinIcons(): string[];
 }

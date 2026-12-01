@@ -11,11 +11,13 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { lightDismiss } from 'jenni-core/behaviors/dialog.js';
 import {
   bindCommandShortcut,
   createCommandPalette,
 } from 'jenni-core/behaviors/command-palette.js';
+import { useTeleportPortal } from '../composables/JenniProvider';
 import {
   cx,
   flag,
@@ -50,6 +52,10 @@ export interface CommandPaletteProps
   onBreadcrumbClick?: (index: number) => void;
   trigger?: ReactNode | ((api: { open: () => void; toggle: () => void }) => ReactNode);
   footer?: ReactNode;
+  /** Portal modal `<dialog>` into `document.body` (or selector / element); pass `false` to keep inline. */
+  teleport?: boolean | string | HTMLElement;
+  /** Alias for `teleport`. */
+  portal?: boolean | HTMLElement;
   children?: ReactNode;
 }
 
@@ -147,6 +153,8 @@ export function CommandPalette({
   onBreadcrumbClick,
   trigger,
   footer,
+  teleport,
+  portal,
   children,
   className,
   'aria-label': ariaLabel = 'Command palette',
@@ -167,6 +175,7 @@ export function CommandPalette({
   const [curQuery, setQuery] = useControllable(query, defaultQuery ?? '', onQueryChange);
   const [pageStack, setPageStack] = useState<DrilldownPage[]>([]);
   const [activeValue, setActiveValue] = useState<string | null>(null);
+  const { shouldPortal, portalTarget, mounted } = useTeleportPortal(teleport, 'body', portal);
 
   const isSlotMode =
     children != null && (!items || items.length === 0) && (!groups || groups.length === 0);
@@ -278,7 +287,7 @@ export function CommandPalette({
     const el = dialogRef.current;
     if (!el || !dismissible) return;
     return lightDismiss(el);
-  }, [inline, dismissible]);
+  }, [inline, dismissible, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     if (inline || !shortcut) return;
@@ -295,7 +304,7 @@ export function CommandPalette({
     } else if (!isOpen && el.open) {
       el.close();
     }
-  }, [inline, isOpen]);
+  }, [inline, isOpen, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     if (!isSlotMode) return;
@@ -309,7 +318,7 @@ export function CommandPalette({
       onQueryChange: (q) => setQuery(q),
     });
     return () => ctrl.destroy();
-  }, [isSlotMode, inline, closeOnSelect, onSelect, setQuery]);
+  }, [isSlotMode, inline, closeOnSelect, onSelect, setQuery, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     return () => {
@@ -639,9 +648,29 @@ export function CommandPalette({
     </>
   );
 
+  const renderedTrigger =
+    typeof trigger === 'function' ? trigger({ open: showModal, toggle: toggleModal }) : trigger;
+
+  if (!inline && shouldPortal && (!mounted || !portalTarget)) {
+    return <>{renderedTrigger}</>;
+  }
+
+  const dialogNode = !inline ? (
+    <dialog
+      {...rest}
+      ref={mergeRefs(dialogRef, ref)}
+      className={cx('j-command-palette', className)}
+      aria-label={ariaLabel}
+      onClose={handleDialogClose}
+      onCancel={handleDialogCancel}
+    >
+      {innerContent}
+    </dialog>
+  ) : null;
+
   return (
     <>
-      {typeof trigger === 'function' ? trigger({ open: showModal, toggle: toggleModal }) : trigger}
+      {renderedTrigger}
       {inline ? (
         <div
           ref={inlineRef}
@@ -653,17 +682,10 @@ export function CommandPalette({
         >
           {innerContent}
         </div>
+      ) : !shouldPortal ? (
+        dialogNode
       ) : (
-        <dialog
-          {...rest}
-          ref={mergeRefs(dialogRef, ref)}
-          className={cx('j-command-palette', className)}
-          aria-label={ariaLabel}
-          onClose={handleDialogClose}
-          onCancel={handleDialogCancel}
-        >
-          {innerContent}
-        </dialog>
+        createPortal(dialogNode, portalTarget!)
       )}
     </>
   );

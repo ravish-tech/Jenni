@@ -28,9 +28,11 @@ export { BottomBar, BottomBarItem, type BottomBarProps, type BottomBarItemProps 
 export {
   StatusBar,
   StatusBarItem,
+  StatusBarItem as StatusItem,
   StatusBarSeparator,
   type StatusBarProps,
   type StatusBarItemProps,
+  type StatusBarItemProps as StatusItemProps,
   type StatusBarSeparatorProps,
   type StatusBarVariant,
   type StatusBarBorder,

@@ -26,11 +26,11 @@
     --_h: var(--j-control-sm);
     --_px: var(--j-space-2);
     --_fs: var(--j-text-xs);
-    --_icon: 14px;
+    --_icon: 16px;
     --_radius: var(--j-radius-sm);
     --_bg: transparent;
     --_bg-hover: var(--j-surface-3);
-    --_fg: var(--j-fg-muted);
+    --_fg: var(--j-fg);
     --_fg-hover: var(--j-fg);
     --_border: transparent;
 
@@ -91,7 +91,7 @@
     --_h: max(20px, round(calc(24px * var(--j-density)), 1px));
     --_px: var(--j-space-1-5);
     --_fs: max(11px, calc(var(--j-text-xs) - 0.5px));
-    --_icon: 13px;
+    --_icon: 14px;
     --_radius: var(--j-radius-xs);
     gap: var(--j-space-1);
   }
@@ -100,7 +100,7 @@
     --_h: var(--j-control-md);
     --_px: var(--j-space-2-5);
     --_fs: var(--j-text-sm);
-    --_icon: 16px;
+    --_icon: 18px;
     --_radius: var(--j-radius-md);
   }
 
@@ -108,7 +108,7 @@
   :where(.j-copy-button[data-variant="outline"]) {
     --_bg: var(--j-surface-1);
     --_bg-hover: var(--j-surface-2);
-    --_fg: var(--j-fg-muted);
+    --_fg: var(--j-fg);
     --_fg-hover: var(--j-fg);
     --_border: var(--j-border-strong);
   }
@@ -145,19 +145,23 @@
     position: relative;
     display: inline-grid;
     place-items: center;
-    inline-size: var(--_icon);
-    block-size: var(--_icon);
+    inline-size: min(var(--_icon), calc(var(--_h) - 6px));
+    block-size: min(var(--_icon), calc(var(--_h) - 6px));
     flex: none;
   }
 
   :where(.j-copy-button__icon, .j-copy-button > svg) {
     grid-area: 1 / 1;
-    inline-size: var(--_icon);
-    block-size: var(--_icon);
+    inline-size: min(var(--_icon), calc(var(--_h) - 6px));
+    block-size: min(var(--_icon), calc(var(--_h) - 6px));
     flex: none;
     transition:
       opacity var(--j-duration-fast) var(--j-ease-out),
       transform var(--j-duration-fast) var(--j-ease-out);
+  }
+
+  :where(.j-copy-button) :where(.j-icon:not([data-size])) {
+    --_size: var(--j-icon-size, min(var(--_icon), calc(var(--_h) - 6px)));
   }
 
   :where(.j-copy-button__icon--copy) {
@@ -186,10 +190,6 @@
 
   /* ---- Code Block ---- */
   :where(.j-code-block) {
-    --j-code-line-highlight: light-dark(
-      oklch(92.5% 0.03 var(--j-hue) / 0.55),
-      oklch(28.5% 0.05 var(--j-hue) / 0.44)
-    );
     --_bg: var(--j-code-bg);
     --_fg: var(--j-code-fg);
     --_border: var(--j-border);
@@ -251,7 +251,7 @@
     }
 
     & :where(.j-copy-button:not([data-copied])) {
-      --_fg: oklch(72% 0.008 var(--j-hue-neutral));
+      --_fg: var(--j-code-fg);
       --_fg-hover: oklch(95% 0.004 var(--j-hue-neutral));
       --_bg-hover: oklch(24% 0.008 var(--j-hue-neutral));
     }
@@ -387,7 +387,10 @@
   }
 
   :where(.j-code-block__line[data-highlighted]) {
-    background-color: var(--j-code-line-highlight);
+    background-color: var(
+      --j-code-line-highlight,
+      light-dark(oklch(92.5% 0.03 var(--j-hue) / 0.55), oklch(28.5% 0.05 var(--j-hue) / 0.44))
+    );
     border-inline-start-color: var(--j-accent);
   }
 

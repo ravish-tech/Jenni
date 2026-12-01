@@ -62,6 +62,7 @@ export interface JTabStripProps {
   titlebar?: boolean;
   contextMenu?: boolean;
   middleClickClose?: boolean;
+  shortcuts?: boolean;
   previewDelay?: number;
   ariaLabel?: string;
   newTabLabel?: string;
@@ -99,6 +100,7 @@ const props = withDefaults(defineProps<JTabStripProps>(), {
   titlebar: false,
   contextMenu: true,
   middleClickClose: true,
+  shortcuts: false,
   previewDelay: 380,
   ariaLabel: 'Open tabs',
   newTabLabel: 'New tab',
@@ -215,6 +217,79 @@ function shouldShowMedia(tab: TabStripItem): boolean {
 function hasUpdateTabsListener(): boolean {
   const vnodeProps = instance?.vnode.props;
   return Boolean(vnodeProps && ('onUpdate:tabs' in vnodeProps || 'onUpdateTabs' in vnodeProps));
+}
+
+function hasCloseListener(): boolean {
+  const vnodeProps = instance?.vnode.props;
+  return Boolean(vnodeProps && ('onClose' in vnodeProps || 'onTabClose' in vnodeProps));
+}
+
+function cycleActiveTab(delta: 1 | -1) {
+  const enabled = props.tabs.filter((t) => !t.disabled);
+  if (enabled.length === 0) return;
+  const curIdx = enabled.findIndex((t) => t.id === activeId.value);
+  const nextIdx =
+    curIdx < 0
+      ? delta > 0
+        ? 0
+        : enabled.length - 1
+      : (curIdx + delta + enabled.length) % enabled.length;
+  const nextTab = enabled[nextIdx];
+  if (nextTab) {
+    selectTabById(nextTab.id);
+    nextTick(() => stripCtrl?.scrollToTab(nextTab.id));
+  }
+}
+
+function requestShortcutCloseActive() {
+  const activeTab = props.tabs.find((t) => t.id === activeId.value);
+  if (!activeTab || !isTabClosable(activeTab)) return;
+  if (hasCloseListener() || !hasUpdateTabsListener()) {
+    emit('close', activeTab.id);
+    return;
+  }
+  handleTabClose(activeTab);
+}
+
+function handleShortcutKeyDown(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) return false;
+  if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === 'Tab') {
+    if (props.tabs.length === 0) return false;
+    event.preventDefault();
+    cycleActiveTab(event.shiftKey ? -1 : 1);
+    return true;
+  }
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.key === 'w' || event.key === 'W')
+  ) {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return false;
+    }
+    const activeTab = props.tabs.find((t) => t.id === activeId.value);
+    if (!activeTab || !isTabClosable(activeTab)) return false;
+    event.preventDefault();
+    requestShortcutCloseActive();
+    return true;
+  }
+  return false;
+}
+
+function onRootKeyDown(event: KeyboardEvent) {
+  handleShortcutKeyDown(event);
+}
+
+function onWindowKeyDown(event: KeyboardEvent) {
+  if (!props.shortcuts || event.defaultPrevented) return;
+  const root = rootRef.value;
+  if (!root || !root.isConnected) return;
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+  const openDialog = activeEl?.closest?.('dialog[open]');
+  if (openDialog && !openDialog.contains(root)) return;
+  handleShortcutKeyDown(event);
 }
 
 const firstFocusableId = computed(() => {
@@ -520,11 +595,28 @@ function setupContextMenu() {
   }
 }
 
+let stopWindowShortcuts: (() => void) | null = null;
+
+function syncWindowShortcuts() {
+  stopWindowShortcuts?.();
+  stopWindowShortcuts = null;
+  if (props.shortcuts && typeof window !== 'undefined') {
+    window.addEventListener('keydown', onWindowKeyDown);
+    stopWindowShortcuts = () => window.removeEventListener('keydown', onWindowKeyDown);
+  }
+}
+
 onMounted(() => {
   setupStrip();
   setupSearchPopover();
   setupContextMenu();
+  syncWindowShortcuts();
 });
+
+watch(
+  () => props.shortcuts,
+  () => syncWindowShortcuts(),
+);
 
 watch(
   () => [props.draggable, props.detachable, props.middleClickClose, props.previewDelay],
@@ -557,6 +649,7 @@ watch(activeId, () => {
 });
 
 onBeforeUnmount(() => {
+  stopWindowShortcuts?.();
   stopSearchPopover?.();
   ctxMenuCtrl?.destroy();
   stripCtrl?.destroy();
@@ -593,6 +686,7 @@ defineExpose<JTabStripHandle>({
     :data-titlebar="titlebar ? '' : undefined"
     :data-draggable="draggable ? '' : undefined"
     :data-detachable="detachable ? '' : undefined"
+    @keydown="onRootKeyDown"
   >
     <div v-if="slots.start" class="j-tab-strip__start">
       <slot name="start" />

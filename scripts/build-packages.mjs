@@ -167,6 +167,18 @@ async function buildCore() {
   );
 
   await copyLicense(pkgDir);
+  await fs.writeFile(
+    path.join(distDir, 'css.d.ts'),
+    '// Type declaration for jenni-core CSS entry points (tsc / vue-tsc).\nexport {};\n',
+    'utf8',
+  );
+  // Also emit sibling .d.css.ts for every granular CSS file so TypeScript arbitrary-extension resolution works for `.css` imports
+  for (const cssOut of await fs.readdir(distCssDir)) {
+    if (cssOut.endsWith('.css')) {
+      const stem = cssOut.slice(0, -4);
+      await fs.writeFile(path.join(distCssDir, `${stem}.d.css.ts`), 'export {};\n', 'utf8');
+    }
+  }
 }
 
 async function buildVue() {
@@ -188,10 +200,17 @@ async function buildVue() {
       lib: {
         entry: path.join(pkgDir, 'src/index.ts'),
         formats: ['es'],
-        fileName: () => 'index.js',
       },
       rollupOptions: {
         external: ['vue', /^jenni-core(\/.*)?$/],
+        output: {
+          preserveModules: true,
+          preserveModulesRoot: 'src',
+          entryFileNames: (chunkInfo) => {
+            const clean = chunkInfo.name.replace(/\?.*$/, '').replace(/[\0:]/g, '_');
+            return `${clean}.js`;
+          },
+        },
       },
     },
   });
@@ -257,7 +276,6 @@ async function buildReact() {
       lib: {
         entry: path.join(pkgDir, 'src/index.ts'),
         formats: ['es'],
-        fileName: () => 'index.js',
       },
       rollupOptions: {
         external: [
@@ -267,6 +285,14 @@ async function buildReact() {
           'react/jsx-dev-runtime',
           /^jenni-core(\/.*)?$/,
         ],
+        output: {
+          preserveModules: true,
+          preserveModulesRoot: 'src',
+          entryFileNames: (chunkInfo) => {
+            const clean = chunkInfo.name.replace(/\?.*$/, '').replace(/[\0:]/g, '_');
+            return `${clean}.js`;
+          },
+        },
       },
     },
   });
@@ -311,10 +337,57 @@ async function buildReact() {
   await copyLicense(pkgDir);
 }
 
+async function emitStyledEntries(manifest) {
+  for (const fw of ['vue', 'react']) {
+    const pkgDir = path.join(ROOT, `packages/${fw}`);
+    const distDir = path.join(pkgDir, 'dist');
+    const styledDir = path.join(distDir, 'styled');
+    await fs.rm(styledDir, { recursive: true, force: true });
+    await fs.mkdir(styledDir, { recursive: true });
+
+    /** @type {string[]} */
+    const barrelLines = [];
+
+    for (const comp of manifest.components) {
+      const exportName = fw === 'vue' ? comp.vueName : comp.reactName;
+      const group = comp.group;
+      const cssImport = comp.css.standaloneImport || `${comp.css.componentImport}.css`;
+      const groupDir = path.join(styledDir, group);
+      await fs.mkdir(groupDir, { recursive: true });
+      const wrapperBody = [
+        `import 'jenni-core/css/foundation.css';`,
+        `import '${cssImport}';`,
+        `export { ${exportName} } from '../../index.js';`,
+        '',
+      ].join('\n');
+      await fs.writeFile(path.join(groupDir, `${exportName}.js`), wrapperBody, 'utf8');
+      barrelLines.push(`export { ${exportName} } from './styled/${group}/${exportName}.js';`);
+    }
+
+    const aliasMap = manifest.aliases?.[fw] || {};
+    for (const [aliasName, targetName] of Object.entries(aliasMap)) {
+      const targetComp = manifest.components.find(
+        (c) => (fw === 'vue' ? c.vueName : c.reactName) === targetName,
+      );
+      if (targetComp) {
+        barrelLines.push(
+          `export { ${targetName} as ${aliasName} } from './styled/${targetComp.group}/${targetName}.js';`,
+        );
+      }
+    }
+
+    barrelLines.push(`export * from './index.js';`);
+    barrelLines.push('');
+
+    await fs.writeFile(path.join(distDir, 'styled.js'), barrelLines.join('\n'), 'utf8');
+  }
+}
+
 await buildCore();
 await buildVue();
 await buildReact();
 const manifest = generateManifests();
+await emitStyledEntries(manifest);
 console.log(
-  `✅ Built jenni-core, jenni-vue, jenni-react + manifest (${manifest.componentCount} components, ${manifest.tokens.length} CSS tokens).`,
+  `✅ Built jenni-core, jenni-vue, jenni-react + styled entries + manifest (${manifest.componentCount} components, ${manifest.tokens.length} CSS tokens).`,
 );

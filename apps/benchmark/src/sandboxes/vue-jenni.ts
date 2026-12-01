@@ -14,7 +14,6 @@ import {
   JInput,
   JLabel,
   JList,
-  JListItem,
   JProgress,
   JSelect,
   JStack,
@@ -23,7 +22,7 @@ import {
   JTabList,
   JTabPanel,
   JTabs,
-} from 'jenni-vue';
+} from 'jenni-vue/styled';
 
 function applyTheme(dark: boolean, density = 'default') {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -239,20 +238,20 @@ function unmountActive() {
             indices.map((i) => {
               const active = (i + s) % 2 === 0;
               return h(
-                JListItem,
-                {
-                  key: i,
-                  title: `Service Node ${i}`,
-                  description: `us-west-2 · gen-${s}`,
-                },
-                {
-                  trailing: () => [
+                'div',
+                { key: i, class: 'j-list-item' },
+                [
+                  h('div', { class: 'j-list-item__body' }, [
+                    h('div', { class: 'j-list-item__title' }, `Service Node ${i}`),
+                    h('div', { class: 'j-list-item__description' }, `us-west-2 · gen-${s}`),
+                  ]),
+                  h('div', { class: 'j-list-item__trailing' }, [
                     h(JBadge, { size: 'sm', tone: active ? 'success' : 'neutral' }, () => (active ? 'Live' : 'Idle')),
                     h(JSwitch, { size: 'sm', modelValue: active, 'aria-label': 'Active' }),
                     h(JButton, { size: 'sm', variant: 'outline', tone: 'neutral' }, () => 'Edit'),
                     h(JButton, { size: 'sm' }, () => 'Deploy'),
-                  ],
-                },
+                  ]),
+                ],
               );
             }),
           );

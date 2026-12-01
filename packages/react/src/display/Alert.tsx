@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Icon } from './Icon';
 import { attr, type DisplayTone } from './types';
 
 export interface AlertProps extends Omit<ComponentProps<'div'>, 'title'> {
@@ -6,8 +7,8 @@ export interface AlertProps extends Omit<ComponentProps<'div'>, 'title'> {
   tone?: DisplayTone;
   title?: ReactNode;
   description?: ReactNode;
-  /** Custom icon, or `false` to hide it. Default: a tone-matched icon. */
-  icon?: ReactNode | false;
+  /** `false` hides the icon, a string resolves an icon name via `Icon`, or `ReactNode`/`true`/omitted renders an icon. */
+  icon?: boolean | string | ReactNode;
   actions?: ReactNode;
 }
 
@@ -67,7 +68,15 @@ export function Alert({ variant = 'soft', tone, title, description, icon, action
       data-tone={tone}
     >
       {icon !== false && (
-        <span className="j-alert__icon" aria-hidden="true">{icon ?? <ToneIcon tone={tone} />}</span>
+        <span className="j-alert__icon" aria-hidden="true">
+          {typeof icon === 'string' ? (
+            <Icon name={icon} />
+          ) : icon === true || icon == null ? (
+            <ToneIcon tone={tone} />
+          ) : (
+            icon
+          )}
+        </span>
       )}
       <div className="j-alert__content">
         {title != null && <p className="j-alert__title">{title}</p>}

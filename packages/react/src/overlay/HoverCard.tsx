@@ -1,13 +1,18 @@
 import {
+  cloneElement,
+  isValidElement,
   useCallback,
   useEffect,
   useId,
   useRef,
   type ComponentProps,
   type ReactNode,
+  type Ref,
   type ToggleEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { createHoverCard } from 'jenni-core/behaviors/hover-card.js';
+import { useTeleportPortal } from '../composables/JenniProvider';
 import {
   alignAttr,
   cx,
@@ -37,6 +42,8 @@ export interface HoverCardProps extends Omit<ComponentProps<'div'>, 'children'> 
   /** Close bridge delay in ms (default 180). */
   closeDelay?: number;
   disabled?: boolean;
+  /** Portal `.j-hover-card` panel into `document.body` (or selector / element); defaults to `config?.teleport ?? false`. */
+  teleport?: boolean | string | HTMLElement;
   children?: ReactNode | ((api: { close: () => void }) => ReactNode);
 }
 
@@ -53,6 +60,7 @@ export function HoverCard({
   openDelay = 320,
   closeDelay = 180,
   disabled,
+  teleport,
   id: idProp,
   className,
   onToggle,
@@ -63,8 +71,10 @@ export function HoverCard({
   const autoId = useId();
   const id = idProp ?? autoId;
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const ctlRef = useRef<ReturnType<typeof createHoverCard> | null>(null);
   const [isOpen, setOpen] = useControllable(open, defaultOpen ?? false, onOpenChange);
+  const { shouldPortal, portalTarget, mounted } = useTeleportPortal(teleport, false);
   const hasTrigger = trigger != null;
 
   const close = useCallback(() => {
@@ -79,7 +89,7 @@ export function HoverCard({
       return;
     }
     const triggerEl = (hasTrigger
-      ? card.previousElementSibling
+      ? (triggerRef.current ?? (!shouldPortal ? card.previousElementSibling : null))
       : anchor
         ? document.getElementById(anchor)
         : null) as HTMLElement | null;
@@ -94,7 +104,7 @@ export function HoverCard({
       ctl.destroy();
       ctlRef.current = null;
     };
-  }, [hasTrigger, anchor, openDelay, closeDelay, side, disabled]);
+  }, [hasTrigger, anchor, openDelay, closeDelay, side, disabled, shouldPortal, portalTarget, mounted]);
 
   useEffect(() => {
     if (open === undefined) return;
@@ -102,7 +112,7 @@ export function HoverCard({
     if (!ctl) return;
     if (open) ctl.show();
     else ctl.hide();
-  }, [open]);
+  }, [open, shouldPortal, portalTarget, mounted]);
 
   const handleToggle = (e: ToggleEvent<HTMLDivElement>) => {
     onToggle?.(e);
@@ -114,23 +124,31 @@ export function HoverCard({
     }
   };
 
+  const renderedTrigger = isValidElement<{ ref?: Ref<HTMLElement> }>(trigger)
+    ? cloneElement(trigger, { ref: mergeRefs(trigger.props.ref, triggerRef) })
+    : trigger;
+
+  const cardNode = (
+    <div
+      {...rest}
+      id={id}
+      ref={mergeRefs(cardRef, ref)}
+      className={cx('j-hover-card', className)}
+      popover="manual"
+      data-side={side}
+      data-align={alignAttr(align)}
+      data-size={sizeAttr(size)}
+      data-arrow={flag(arrow)}
+      onToggle={handleToggle}
+    >
+      {typeof children === 'function' ? children({ close }) : children}
+    </div>
+  );
+
   return (
     <>
-      {trigger}
-      <div
-        {...rest}
-        id={id}
-        ref={mergeRefs(cardRef, ref)}
-        className={cx('j-hover-card', className)}
-        popover="manual"
-        data-side={side}
-        data-align={alignAttr(align)}
-        data-size={sizeAttr(size)}
-        data-arrow={flag(arrow)}
-        onToggle={handleToggle}
-      >
-        {typeof children === 'function' ? children({ close }) : children}
-      </div>
+      {renderedTrigger}
+      {!shouldPortal ? cardNode : portalTarget ? createPortal(cardNode, portalTarget) : null}
     </>
   );
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import JIcon from './JIcon.vue';
 import type { JAlertProps } from './types';
 
 const props = withDefaults(defineProps<JAlertProps>(), { variant: 'soft', icon: true });
@@ -21,9 +22,11 @@ const kind = computed(() =>
     :data-variant="variant === 'soft' ? undefined : variant"
     :data-tone="tone"
   >
-    <span v-if="icon" class="j-alert__icon" aria-hidden="true">
+    <span v-if="icon !== false && (icon || $slots.icon)" class="j-alert__icon" aria-hidden="true">
       <slot name="icon">
+        <JIcon v-if="typeof icon === 'string'" :name="icon" />
         <svg
+          v-else
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

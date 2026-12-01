@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // JDropdownItem — action, checkbox or radio item inside JDropdownMenu.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import JIcon from '../display/JIcon.vue';
 import type { MenuItemRole, MenuItemTone } from './types';
 
 const checked = defineModel<boolean>('checked', { default: false });
@@ -10,6 +11,8 @@ const props = withDefaults(
     as?: 'button' | 'a';
     href?: string;
     role?: MenuItemRole;
+    /** Leading icon name resolved via JIcon / icon registry. */
+    icon?: string;
     shortcut?: string;
     tone?: MenuItemTone;
     inset?: boolean;
@@ -61,7 +64,9 @@ onBeforeUnmount(() => el.value?.removeEventListener('j-select', onSelect));
     :data-close="closeOnSelect ? '' : undefined"
     :data-text-value="textValue"
   >
-    <slot name="icon" />
+    <span v-if="$slots.icon || icon" class="j-menu__icon" aria-hidden="true">
+      <slot name="icon"><JIcon v-if="icon" :name="icon" /></slot>
+    </span>
     <slot />
     <kbd v-if="shortcut || $slots.shortcut" class="j-menu__shortcut">
       <slot name="shortcut">{{ shortcut }}</slot>

@@ -69,6 +69,18 @@ export interface SegmentedOption {
   disabled?: boolean;
 }
 
+export type ChoiceCardLayout = 'horizontal' | 'vertical';
+export type ChoiceGridCols = 1 | 2 | 3 | 4 | '1' | '2' | '3' | '4' | 'auto';
+
+export interface ChoiceCardOption {
+  value: string | number;
+  label: ReactNode;
+  description?: ReactNode;
+  icon?: string;
+  addon?: ReactNode;
+  disabled?: boolean;
+}
+
 /** md is the default and is expressed by omitting data-size. */
 export const sizeAttr = (size?: Size) => (size && size !== 'md' ? size : undefined);
 
@@ -152,3 +164,19 @@ export interface ToggleGroupContextValue {
   disabled: boolean;
 }
 export const ToggleGroupContext = createContext<ToggleGroupContextValue | null>(null);
+
+/* ---- Choice grid context (ChoiceGrid → RadioCard) ---- */
+export interface ChoiceGridContextValue {
+  multiple: boolean;
+  isSelected: (value: string | number) => boolean;
+  select: (value: string | number) => void;
+  registerValue?: (value: string | number) => void;
+  name?: string;
+  size?: Size;
+  tone?: Tone;
+  layout?: ChoiceCardLayout;
+  indicator: boolean;
+  disabled: boolean;
+  invalid: boolean;
+}
+export const ChoiceGridContext = createContext<ChoiceGridContextValue | null>(null);

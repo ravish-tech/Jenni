@@ -9,7 +9,9 @@ export type JDisplaySize = 'sm' | 'md' | 'lg';
 export interface JBadgeProps {
   variant?: 'soft' | 'solid' | 'outline';
   size?: JDisplaySize;
-  tone?: JDisplayTone;
+  tone?: JDisplayTone | 'auto';
+  /** Leading icon name resolved via JIcon / icon registry. */
+  icon?: string;
   /** Show a leading status dot. */
   dot?: boolean;
   /** Render a trailing `×` remove button and emit `remove`. */
@@ -36,7 +38,8 @@ export interface JAvatarProps {
   initials?: string;
   size?: JAvatarSize;
   shape?: 'circle' | 'square';
-  tone?: JDisplayTone;
+  /** Semantic tone or `'auto'` for deterministic OKLCH color derived from `name`. */
+  tone?: JDisplayTone | 'auto';
   status?: JAvatarStatus;
   /** Deterministic per-author/entity color seed (`true` hashes `name || initials || alt`). */
   colorSeed?: string | boolean;
@@ -74,8 +77,8 @@ export interface JAlertProps {
   tone?: JDisplayTone;
   title?: string;
   description?: string;
-  /** `false` hides the icon. Default: a tone-matched icon. */
-  icon?: boolean;
+  /** `false` hides the icon, a string resolves an icon name via `JIcon`, or `true`/omitted renders the default tone icon. */
+  icon?: boolean | string;
 }
 
 export type JSpinnerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number | string;
@@ -354,6 +357,12 @@ export interface JTreeViewProps {
   defaultValue?: string | string[];
   defaultExpanded?: string[];
   expandOnClick?: boolean;
+  /** Enable virtualized flat rendering for large `nodes` trees. */
+  virtual?: boolean;
+  /** Viewport height when `virtual` is true (default: `360`). */
+  height?: number | string;
+  /** Row height in px when `virtual` is true (default: `28` for `sm`, `32` for `md`, `36` for `lg`). */
+  rowHeight?: number;
   /** Async loader invoked when expanding a `lazy` / `hasChildren` node whose children haven't loaded yet. */
   loadChildren?: (node: JTreeNode) => Promise<JTreeNode[] | void>;
 }
@@ -376,12 +385,16 @@ export interface JTreeViewContext {
   isExpanded: (value: string) => boolean;
   isFocusable: (value: string) => boolean;
   isLoading: (value: string) => boolean;
+  getLoadError: (value: string) => string | undefined;
+  retryLoad: (value: string, node?: JTreeNode) => void | Promise<void>;
   getLoadedChildren: (value: string) => JTreeNode[] | undefined;
   hasLazyLoader: () => boolean;
   expandOnClick: () => boolean;
   registerNode: (value: string, node: JTreeNode) => void;
   unregisterNode: (value: string) => void;
   select: (value: string) => void;
+  activate: (value: string, node?: JTreeNode) => void;
+  contextMenu: (value: string, event: MouseEvent | KeyboardEvent, node?: JTreeNode) => void;
   toggleExpand: (value: string, force?: boolean, node?: JTreeNode) => void | Promise<void>;
   registerDefaultExpanded: (value: string) => void;
   setFocused: (value: string) => void;

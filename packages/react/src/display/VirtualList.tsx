@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type ComponentProps,
+  type FocusEvent as ReactFocusEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -20,9 +21,24 @@ import {
 
 export type { VirtualScrollAlign, VirtualizerState };
 
+const FOCUSABLE_DESCENDANT =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+const SENTINEL_STYLE: CSSProperties = {
+  position: 'sticky',
+  insetBlockStart: 0,
+  inlineSize: 0,
+  blockSize: 0,
+  overflow: 'hidden',
+  opacity: 0,
+  pointerEvents: 'none',
+};
+
 export interface VirtualListHandle {
   scrollToIndex: (index: number, align?: VirtualScrollAlign, behavior?: ScrollBehavior) => void;
   scrollToOffset: (offset: number, behavior?: ScrollBehavior) => void;
+  scrollToBottom: (behavior?: ScrollBehavior) => void;
+  isAtBottom: () => boolean;
   refresh: (clearCache?: boolean) => void;
   readonly element: HTMLDivElement | null;
 }
@@ -37,6 +53,9 @@ export interface VirtualListProps<T = any>
   height?: number | string;
   overscan?: number;
   keyField?: string | ((item: T, index: number) => string | number);
+  followOutput?: boolean | 'smooth';
+  stickToBottom?: boolean;
+  followThreshold?: number;
   divided?: boolean;
   role?: string;
   ariaLabel?: string;
@@ -94,16 +113,24 @@ export function VirtualList<T = any>({
   height = 400,
   overscan = 6,
   keyField,
+  followOutput = false,
+  stickToBottom = false,
+  followThreshold = 24,
   divided = false,
   role = 'list',
   ariaLabel,
   className,
   style,
+  onFocus,
+  onBlur,
   ref,
   ...rest
 }: VirtualListProps<T>) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLSpanElement | null>(null);
   const ctrlRef = useRef<VirtualizerController | null>(null);
+  const focusedIdxRef = useRef<number | null>(null);
+  const focusedSubIdxRef = useRef<number>(-1);
 
   const [slice, setSlice] = useState<SliceState>(() =>
     buildInitialSlice(items.length, itemHeight, estimateHeight, height, overscan),
@@ -134,6 +161,9 @@ export function VirtualList<T = any>({
       itemHeight,
       estimateHeight,
       overscan,
+      followOutput,
+      stickToBottom,
+      followThreshold,
       onChange: handleStateChange,
     });
     ctrlRef.current = ctrl;
@@ -144,14 +174,59 @@ export function VirtualList<T = any>({
   }, []);
 
   useEffect(() => {
+    if (focusedIdxRef.current !== null && focusedIdxRef.current >= items.length) {
+      focusedIdxRef.current = items.length > 0 ? items.length - 1 : null;
+    }
     ctrlRef.current?.setOptions({
       count: items.length,
       itemHeight,
       estimateHeight,
       overscan,
+      followOutput,
+      stickToBottom,
+      followThreshold,
       onChange: handleStateChange,
     });
-  }, [items.length, itemHeight, estimateHeight, overscan, handleStateChange]);
+  }, [
+    items.length,
+    itemHeight,
+    estimateHeight,
+    overscan,
+    followOutput,
+    stickToBottom,
+    followThreshold,
+    handleStateChange,
+  ]);
+
+  useEffect(() => {
+    const fIdx = focusedIdxRef.current;
+    if (fIdx === null || typeof document === 'undefined') return;
+    const vp = viewportRef.current;
+    const sentinel = sentinelRef.current;
+    if (!vp || !sentinel) return;
+
+    const isVisible = slice.visibleIndices.includes(fIdx);
+    const active = document.activeElement;
+
+    if (!isVisible) {
+      if (active === document.body || (active && vp.contains(active) && active !== sentinel)) {
+        sentinel.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    if (active === sentinel || active === document.body) {
+      const itemEl = vp.querySelector<HTMLElement>(`[data-virtual-index="${fIdx}"]`);
+      if (!itemEl) return;
+      if (focusedSubIdxRef.current >= 0) {
+        const targets = itemEl.querySelectorAll<HTMLElement>(FOCUSABLE_DESCENDANT);
+        const target = targets[focusedSubIdxRef.current] ?? targets[0] ?? itemEl;
+        target.focus({ preventScroll: true });
+      } else {
+        itemEl.focus({ preventScroll: true });
+      }
+    }
+  }, [slice.visibleIndices]);
 
   useImperativeHandle(
     ref,
@@ -159,6 +234,8 @@ export function VirtualList<T = any>({
       scrollToIndex: (index, align, behavior) =>
         ctrlRef.current?.scrollToIndex(index, align, behavior),
       scrollToOffset: (offset, behavior) => ctrlRef.current?.scrollToOffset(offset, behavior),
+      scrollToBottom: (behavior) => ctrlRef.current?.scrollToBottom(behavior),
+      isAtBottom: () => (ctrlRef.current ? ctrlRef.current.isAtBottom() : true),
       refresh: (clearCache?: boolean) => ctrlRef.current?.refresh(clearCache),
       get element() {
         return viewportRef.current;
@@ -166,6 +243,47 @@ export function VirtualList<T = any>({
     }),
     [],
   );
+
+  const handleFocus = (e: ReactFocusEvent<HTMLDivElement>) => {
+    onFocus?.(e);
+    const target = e.target as HTMLElement | null;
+    if (!target || target === sentinelRef.current) return;
+    const itemEl = target.closest?.('[data-virtual-index]') as HTMLElement | null;
+    if (!itemEl || !viewportRef.current?.contains(itemEl)) return;
+    const idx = Number(itemEl.dataset.virtualIndex);
+    if (!Number.isInteger(idx) || idx < 0) return;
+
+    focusedIdxRef.current = idx;
+    if (target === itemEl) {
+      focusedSubIdxRef.current = -1;
+    } else {
+      const targets = Array.from(itemEl.querySelectorAll<HTMLElement>(FOCUSABLE_DESCENDANT));
+      const subIdx = targets.indexOf(target);
+      focusedSubIdxRef.current = subIdx >= 0 ? subIdx : 0;
+    }
+  };
+
+  const handleBlur = (e: ReactFocusEvent<HTMLDivElement>) => {
+    onBlur?.(e);
+    const vp = viewportRef.current;
+    const fIdx = focusedIdxRef.current;
+    if (!vp || fIdx === null) return;
+    const related = e.relatedTarget as Node | null;
+    if (related && !vp.contains(related)) {
+      focusedIdxRef.current = null;
+      focusedSubIdxRef.current = -1;
+      return;
+    }
+    if (!related) {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.isConnected && !slice.visibleIndices.includes(fIdx)) {
+        sentinelRef.current?.focus({ preventScroll: true });
+      } else if (target?.isConnected && slice.visibleIndices.includes(fIdx)) {
+        focusedIdxRef.current = null;
+        focusedSubIdxRef.current = -1;
+      }
+    }
+  };
 
   const resolveKey = (item: T, index: number): string | number => {
     if (typeof keyField === 'function') return keyField(item, index);
@@ -216,7 +334,16 @@ export function VirtualList<T = any>({
       className={className ? `j-virtual-list ${className}` : 'j-virtual-list'}
       data-divided={divided ? '' : undefined}
       style={mergedStyle}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
     >
+      <span
+        ref={sentinelRef}
+        tabIndex={-1}
+        aria-hidden="true"
+        data-virtual-focus-sentinel=""
+        style={SENTINEL_STYLE}
+      />
       {items.length === 0 ? (
         <div className="j-virtual-list__empty">{empty}</div>
       ) : (
@@ -240,6 +367,7 @@ export function VirtualList<T = any>({
                   aria-posinset={itemRole ? idx + 1 : undefined}
                   aria-setsize={itemRole ? items.length : undefined}
                   data-v-index={idx}
+                  data-virtual-index={idx}
                   style={getItemStyle(idx)}
                 >
                   {renderItem(item, idx)}

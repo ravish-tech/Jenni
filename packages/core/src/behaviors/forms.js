@@ -20,6 +20,7 @@ export * from './date-picker.js';
 export * from './time-picker.js';
 export * from './color-picker.js';
 export * from './rich-text.js';
+export * from './choice-grid.js';
 
 /** @type {WeakMap<ParentNode, () => void>} */
 const toggleBound = new WeakMap();

@@ -88,6 +88,7 @@ export interface TabStripProps
   titlebar?: boolean;
   contextMenu?: boolean;
   middleClickClose?: boolean;
+  shortcuts?: boolean;
   previewDelay?: number;
   ariaLabel?: string;
   newTabLabel?: string;
@@ -180,6 +181,7 @@ export function TabStrip({
   titlebar = false,
   contextMenu = true,
   middleClickClose = true,
+  shortcuts = false,
   previewDelay = 380,
   ariaLabel,
   'aria-label': ariaLabelAttr,
@@ -191,6 +193,7 @@ export function TabStrip({
   renderIcon,
   renderContextMenu,
   className,
+  onKeyDown,
   ref,
   handleRef,
   ...rest
@@ -663,6 +666,93 @@ export function TabStrip({
     return null;
   };
 
+  const cycleActiveTab = useCallback(
+    (delta: 1 | -1) => {
+      const enabled = tabs.filter((t) => !t.disabled);
+      if (enabled.length === 0) return;
+      const curIdx = enabled.findIndex((t) => t.id === activeId);
+      const nextIdx =
+        curIdx < 0
+          ? delta > 0
+            ? 0
+            : enabled.length - 1
+          : (curIdx + delta + enabled.length) % enabled.length;
+      const nextTab = enabled[nextIdx];
+      if (nextTab) {
+        selectTabById(nextTab.id);
+        setTimeout(() => stripCtrlRef.current?.scrollToTab(nextTab.id), 0);
+      }
+    },
+    [tabs, activeId, selectTabById],
+  );
+
+  const requestShortcutCloseActive = useCallback(() => {
+    const activeTab = tabs.find((t) => t.id === activeId);
+    if (!activeTab || !isTabClosable(activeTab)) return;
+    if (onClose || onTabClose || !onTabsChange) {
+      emitClose(activeTab.id);
+      return;
+    }
+    closeTab(activeTab);
+  }, [tabs, activeId, isTabClosable, onClose, onTabClose, onTabsChange, emitClose, closeTab]);
+
+  const handleShortcutEvent = useCallback(
+    (event: KeyboardEvent): boolean => {
+      if (event.defaultPrevented) return false;
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === 'Tab') {
+        if (tabs.length === 0) return false;
+        event.preventDefault();
+        cycleActiveTab(event.shiftKey ? -1 : 1);
+        return true;
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        (event.key === 'w' || event.key === 'W')
+      ) {
+        const target = event.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+        ) {
+          return false;
+        }
+        const activeTab = tabs.find((t) => t.id === activeId);
+        if (!activeTab || !isTabClosable(activeTab)) return false;
+        event.preventDefault();
+        requestShortcutCloseActive();
+        return true;
+      }
+      return false;
+    },
+    [tabs, activeId, isTabClosable, cycleActiveTab, requestShortcutCloseActive],
+  );
+
+  const shortcutHandlerRef = useRef(handleShortcutEvent);
+  shortcutHandlerRef.current = handleShortcutEvent;
+
+  useEffect(() => {
+    if (!shortcuts || typeof window === 'undefined') return;
+    const onWinKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const root = rootRef.current;
+      if (!root || !root.isConnected) return;
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      const openDialog = activeEl?.closest?.('dialog[open]');
+      if (openDialog && !openDialog.contains(root)) return;
+      shortcutHandlerRef.current(event);
+    };
+    window.addEventListener('keydown', onWinKeyDown);
+    return () => window.removeEventListener('keydown', onWinKeyDown);
+  }, [shortcuts]);
+
+  const handleRootKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    handleShortcutEvent(e.nativeEvent);
+  };
+
   const resolvedAriaLabel = ariaLabelAttr ?? ariaLabel ?? 'Open tabs';
 
   return (
@@ -674,6 +764,7 @@ export function TabStrip({
       data-titlebar={flag(titlebar)}
       data-draggable={flag(draggable)}
       data-detachable={flag(detachable)}
+      onKeyDown={handleRootKeyDown}
     >
       {start != null && <div className="j-tab-strip__start">{start}</div>}
 

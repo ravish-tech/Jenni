@@ -5,7 +5,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type ComponentProps,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -13,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { createDrawer } from 'jenni-core/behaviors/drawer.js';
+import { useTeleportPortal } from '../composables/JenniProvider';
 import {
   cx,
   flag,
@@ -81,23 +81,7 @@ export function Drawer({
   const descId = `${id}-desc`;
   const drawerRef = useRef<HTMLDialogElement | null>(null);
   const [isOpen, setOpen] = useControllable(open, defaultOpen ?? false, onOpenChange);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const effectiveTeleport = teleport ?? portal ?? true;
-  const portalTarget =
-    effectiveTeleport !== false && mounted && typeof document !== 'undefined'
-      ? typeof effectiveTeleport === 'string'
-        ? document.querySelector(effectiveTeleport) ?? document.body
-        : typeof HTMLElement !== 'undefined' && effectiveTeleport instanceof HTMLElement
-          ? effectiveTeleport
-          : typeof HTMLElement !== 'undefined' && portal instanceof HTMLElement
-            ? portal
-            : document.body
-      : null;
+  const { shouldPortal, portalTarget, mounted } = useTeleportPortal(teleport, 'body', portal);
 
   const show = useCallback(() => {
     const el = drawerRef.current;
@@ -115,14 +99,14 @@ export function Drawer({
     const el = drawerRef.current;
     if (!el) return;
     return createDrawer(el, { dismissible });
-  }, [dismissible, mounted, portalTarget, effectiveTeleport, portal]);
+  }, [dismissible, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     const el = drawerRef.current;
     if (!el) return;
     if (isOpen && !el.open) el.showModal();
     else if (!isOpen && el.open) el.close();
-  }, [isOpen, open, mounted, portalTarget, effectiveTeleport, portal]);
+  }, [isOpen, open, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     return () => {
@@ -152,7 +136,7 @@ export function Drawer({
           })
         : trigger;
 
-  if (effectiveTeleport !== false && (!mounted || !portalTarget)) {
+  if (shouldPortal && (!mounted || !portalTarget)) {
     return <>{renderedTrigger}</>;
   }
 
@@ -225,7 +209,7 @@ export function Drawer({
   return (
     <>
       {renderedTrigger}
-      {effectiveTeleport === false ? drawerNode : createPortal(drawerNode, portalTarget!)}
+      {!shouldPortal ? drawerNode : createPortal(drawerNode, portalTarget!)}
     </>
   );
 }

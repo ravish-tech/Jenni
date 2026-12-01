@@ -16,10 +16,12 @@ import {
   getSyntaxTheme,
   getTerminalTheme,
   getThemeTokens,
+  getToken,
   getXtermTheme,
   onThemeChange,
   resolveCssColor,
   type ChartPalette,
+  type GetTokenOptions,
   type OnThemeChangeOptions,
   type SyntaxTheme,
   type TerminalTheme,
@@ -39,6 +41,7 @@ import {
 } from 'jenni-core/behaviors/shortcuts.js';
 
 export {
+  getToken,
   resolveCssColor,
   getChartPalette,
   getSyntaxTheme,
@@ -54,6 +57,7 @@ export {
 };
 
 export type {
+  GetTokenOptions,
   ChartPalette,
   SyntaxTheme,
   TerminalTheme,
@@ -168,6 +172,17 @@ export function useThemeTokens(
 
   return tokens;
 }
+
+export const useJenniTheme = useThemeTokens;
+
+export {
+  JenniConfigKey,
+  provideJenni,
+  resolveTeleportTarget,
+  useJenniConfig,
+  type JenniConfig,
+} from './composables/useJenni';
+export { parseFontIcon } from 'jenni-core/behaviors/icon.js';
 
 /**
  * Register a tab- & visibility-aware keyboard shortcut tied to the Vue component / scope lifecycle.

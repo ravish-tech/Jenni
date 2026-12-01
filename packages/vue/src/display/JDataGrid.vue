@@ -6,6 +6,7 @@ import type { GridSortDirection } from 'jenni-core/behaviors/data-grid.js';
 export type DataGridAlign = 'start' | 'center' | 'end';
 export type DataGridSortDirection = GridSortDirection;
 export type DataGridSelectable = boolean | 'single' | 'multiple';
+export type DataGridTone = 'accent' | 'neutral' | 'danger' | 'success' | 'warning' | 'info';
 
 export interface DataGridSort {
   key: string;
@@ -25,6 +26,8 @@ export interface DataGridColumn<T = any> {
   resizable?: boolean;
   pinned?: 'left' | 'right';
   mono?: boolean;
+  tone?: DataGridTone | ((value: any, row: T, rowIndex: number) => string | undefined);
+  href?: string | ((value: any, row: T, rowIndex: number) => string | undefined);
   format?: (value: any, row: T, rowIndex: number) => string;
   comparator?: (a: T, b: T) => number;
 }
@@ -43,6 +46,10 @@ export interface JDataGridProps<T = any> {
   striped?: boolean;
   bordered?: boolean;
   selectable?: DataGridSelectable;
+  cellSelection?: boolean;
+  rowNumbers?: boolean;
+  copyMenu?: boolean;
+  rowTone?: (row: T, index: number) => DataGridTone | undefined;
   defaultSelectedKeys?: (string | number)[];
   defaultSorts?: DataGridSort[];
   searchable?: boolean;
@@ -85,10 +92,16 @@ import {
 import {
   attachColumnResize,
   filterGridRows,
+  formatGridDelimited,
   handleGridKeydown,
   nextGridSorts,
   sortGridRows,
 } from 'jenni-core/behaviors/data-grid.js';
+import { copyToClipboard } from 'jenni-core/behaviors/code-block.js';
+import {
+  createContextMenu,
+  type ContextMenuController,
+} from 'jenni-core/behaviors/context-menu.js';
 
 const props = withDefaults(defineProps<JDataGridProps<T>>(), {
   rowKey: 'id',
@@ -98,6 +111,9 @@ const props = withDefaults(defineProps<JDataGridProps<T>>(), {
   striped: false,
   bordered: false,
   selectable: false,
+  cellSelection: true,
+  rowNumbers: false,
+  copyMenu: false,
   searchable: false,
   searchPlaceholder: 'Filter rows…',
   virtualized: true,
@@ -114,6 +130,7 @@ const emit = defineEmits<{
   rowActivate: [row: T, index: number];
   rowContextmenu: [row: T, index: number, event: MouseEvent];
   columnResize: [key: string, width: number];
+  copy: [tsv: string];
 }>();
 
 const selectedKeysModel = defineModel<(string | number)[]>('selectedKeys');
@@ -125,6 +142,8 @@ const rootEl = ref<HTMLElement | null>(null);
 const viewportEl = ref<HTMLElement | null>(null);
 const probeEl = ref<HTMLElement | null>(null);
 const selectAllEl = ref<HTMLInputElement | null>(null);
+const copyMenuEl = ref<HTMLElement | null>(null);
+let copyMenuCtrl: ContextMenuController | null = null;
 
 const internalSelectedKeys = ref<(string | number)[]>(
   props.defaultSelectedKeys ? [...props.defaultSelectedKeys] : [],
@@ -151,7 +170,54 @@ const columnWidths = ref<Record<string, number>>({});
 const focusedRow = ref(0);
 const focusedCol = ref(0);
 const gridHasFocus = ref(false);
+const rangeStart = ref<{ row: number; col: number } | null>(null);
+const rangeEnd = ref<{ row: number; col: number } | null>(null);
+let isDraggingRange = false;
+let stopDragListeners: (() => void) | null = null;
 let anchorSelectedIndex: number | null = null;
+
+const normalizedRange = computed(() => {
+  if (!props.cellSelection || !rangeStart.value || !rangeEnd.value) return null;
+  const maxR = Math.max(0, processedRows.value.length - 1);
+  const maxC = Math.max(0, props.columns.length - 1);
+  if (processedRows.value.length === 0 || props.columns.length === 0) return null;
+  return {
+    startRow: Math.min(maxR, Math.max(0, Math.min(rangeStart.value.row, rangeEnd.value.row))),
+    endRow: Math.min(maxR, Math.max(0, Math.max(rangeStart.value.row, rangeEnd.value.row))),
+    startCol: Math.min(maxC, Math.max(0, Math.min(rangeStart.value.col, rangeEnd.value.col))),
+    endCol: Math.min(maxC, Math.max(0, Math.max(rangeStart.value.col, rangeEnd.value.col))),
+  };
+});
+
+function isCellInRange(rIdx: number, cIdx: number): boolean {
+  const r = normalizedRange.value;
+  if (!r) return false;
+  return rIdx >= r.startRow && rIdx <= r.endRow && cIdx >= r.startCol && cIdx <= r.endCol;
+}
+
+function isRawNull(row: T, col: DataGridColumn<T>): boolean {
+  return !col.format && getCellValue(row, col) === null;
+}
+
+function resolveRowTone(row: T, rowIndex: number): DataGridTone | undefined {
+  return props.rowTone ? props.rowTone(row, rowIndex) : undefined;
+}
+
+function resolveColTone(row: T, col: DataGridColumn<T>, rowIndex: number): string | undefined {
+  if (!col.tone) return undefined;
+  if (typeof col.tone === 'function') {
+    return col.tone(getCellValue(row, col), row, rowIndex);
+  }
+  return col.tone;
+}
+
+function resolveColHref(row: T, col: DataGridColumn<T>, rowIndex: number): string | undefined {
+  if (!col.href) return undefined;
+  const val = getCellValue(row, col);
+  if (val === null && !col.format) return undefined;
+  const resolved = typeof col.href === 'function' ? col.href(val, row, rowIndex) : col.href;
+  return resolved || undefined;
+}
 
 const originalIndexMap = computed(() => {
   const map = new WeakMap<object, number>();
@@ -293,9 +359,21 @@ function setupVirtualizer() {
   });
 }
 
+function setupCopyMenu() {
+  copyMenuCtrl?.destroy();
+  copyMenuCtrl = null;
+  if (props.copyMenu && copyMenuEl.value) {
+    copyMenuCtrl = createContextMenu(null, copyMenuEl.value, {
+      loop: true,
+      manageChecked: false,
+    });
+  }
+}
+
 onMounted(() => {
   cssRowHeight.value = readProbeRowHeight();
   setupVirtualizer();
+  setupCopyMenu();
 
   if (typeof ResizeObserver !== 'undefined' && probeEl.value) {
     probeRo = new ResizeObserver(() => {
@@ -308,6 +386,12 @@ onMounted(() => {
     probeRo.observe(probeEl.value);
   }
 });
+
+watch(
+  () => props.copyMenu,
+  () => setupCopyMenu(),
+  { flush: 'post' },
+);
 
 watch(
   () => [processedRows.value.length, effectiveRowHeight.value, props.overscan, props.virtualized] as const,
@@ -335,6 +419,10 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  stopDragListeners?.();
+  stopDragListeners = null;
+  copyMenuCtrl?.destroy();
+  copyMenuCtrl = null;
   ctrl?.destroy();
   ctrl = null;
   probeRo?.disconnect();
@@ -353,6 +441,64 @@ watch(
     }
   },
 );
+
+function readHorizontalPadding(el: HTMLElement): number {
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const cs = window.getComputedStyle(el);
+    const pl = parseFloat(cs.paddingLeft) || 0;
+    const pr = parseFloat(cs.paddingRight) || 0;
+    if (pl + pr > 0) return pl + pr;
+  }
+  return 20;
+}
+
+function measureNaturalInlineWidth(el: HTMLElement): number {
+  const prevFlex = el.style.flex;
+  const prevWidth = el.style.width;
+  const prevMaxWidth = el.style.maxWidth;
+  el.style.flex = '0 0 auto';
+  el.style.width = 'max-content';
+  el.style.maxWidth = 'none';
+  const measured = el.scrollWidth || el.getBoundingClientRect().width;
+  el.style.flex = prevFlex;
+  el.style.width = prevWidth;
+  el.style.maxWidth = prevMaxWidth;
+  if (measured > 0) return measured;
+  return (el.textContent?.trim().length ?? 0) * 7.5;
+}
+
+function autoFitColumn(col: DataGridColumn<T>) {
+  const minW = Math.max(24, col.minWidth ?? 56);
+  const maxW = col.maxWidth != null && col.maxWidth >= minW ? col.maxWidth : Infinity;
+  let widest = minW;
+
+  const headEl = headCellElements.get(col.key);
+  if (headEl) {
+    const padH = readHorizontalPadding(headEl);
+    const labelEl =
+      headEl.querySelector<HTMLElement>('.j-data-grid__sort-label, .j-data-grid__cell-text') ??
+      headEl;
+    const labelW = measureNaturalInlineWidth(labelEl);
+    const sortExtra = col.sortable ? 20 : 0;
+    widest = Math.max(widest, labelW + padH + sortExtra + 12);
+  }
+
+  const vp = viewportEl.value;
+  if (vp) {
+    const cells = vp.querySelectorAll<HTMLElement>('.j-data-grid__cell');
+    cells.forEach((cell) => {
+      if (cell.dataset.colKey !== col.key) return;
+      const padH = readHorizontalPadding(cell);
+      const inner = (cell.firstElementChild as HTMLElement | null) ?? cell;
+      const innerW = measureNaturalInlineWidth(inner);
+      widest = Math.max(widest, innerW + padH + 10);
+    });
+  }
+
+  const fitted = Math.round(Math.min(maxW, Math.max(minW, Math.ceil(widest))));
+  columnWidths.value = { ...columnWidths.value, [col.key]: fitted };
+  emit('columnResize', col.key, fitted);
+}
 
 function bindHeadCellRef(el: Element | ComponentPublicInstance | null, col: DataGridColumn<T>) {
   const prevCleanup = resizeCleanups.get(col.key);
@@ -382,17 +528,34 @@ function bindHeadCellRef(el: Element | ComponentPublicInstance | null, col: Data
         columnWidths.value = { ...columnWidths.value, [col.key]: w };
         emit('columnResize', col.key, w);
       },
+      onAutoFit: () => autoFitColumn(col),
     });
     resizeCleanups.set(col.key, cleanup);
   }
 }
 
 const hasPinnedLeft = computed(() => props.columns.some((c) => c.pinned === 'left'));
+const rowNumWidth = computed(() =>
+  props.rowNumbers
+    ? Math.max(40, String(Math.max(1, processedRows.value.length)).length * 8 + 20)
+    : 0,
+);
+const leadingGutterWidth = computed(
+  () => (hasCheckCol.value ? 36 : 0) + rowNumWidth.value,
+);
+const rowNumStyle = computed<CSSProperties>(() => ({
+  inlineSize: `${rowNumWidth.value}px`,
+  minInlineSize: `${rowNumWidth.value}px`,
+  maxInlineSize: `${rowNumWidth.value}px`,
+  '--_pin-offset': `${hasCheckCol.value ? 36 : 0}px`,
+}));
 
 const pinnedOffsets = computed(() => {
   const leftMap: Record<string, number> = {};
   const rightMap: Record<string, number> = {};
-  let leftAcc = hasCheckCol.value && hasPinnedLeft.value ? 36 : 0;
+  let leftAcc =
+    (hasCheckCol.value && (hasPinnedLeft.value || props.rowNumbers) ? 36 : 0) +
+    rowNumWidth.value;
   for (const col of props.columns) {
     if (col.pinned === 'left') {
       leftMap[col.key] = leftAcc;
@@ -549,7 +712,60 @@ function selectAll() {
 
 function clearSelection() {
   anchorSelectedIndex = null;
+  rangeStart.value = null;
+  rangeEnd.value = null;
   updateSelectedKeys([]);
+}
+
+function performCopy(delimiter = '\t', includeHeaders = false) {
+  if (props.columns.length === 0) return;
+  const rowsList = processedRows.value;
+  const r = normalizedRange.value;
+  const hasMultiCellRange = Boolean(
+    r && (r.startRow !== r.endRow || r.startCol !== r.endCol),
+  );
+
+  let text = '';
+  if (hasMultiCellRange && r) {
+    text = formatGridDelimited(rowsList, props.columns, {
+      delimiter,
+      includeHeaders,
+      range: r,
+    });
+  } else if (hasCheckCol.value && activeSelectedKeys.value.length > 0) {
+    const selRows = rowsList.filter((_, idx) => selectedSet.value.has(processedKeys.value[idx]));
+    text = formatGridDelimited(selRows, props.columns, {
+      delimiter,
+      includeHeaders,
+    });
+  } else if (rowsList.length > 0) {
+    const fallbackRange = r ?? {
+      startRow: Math.max(0, focusedRow.value),
+      endRow: Math.max(0, focusedRow.value),
+      startCol: Math.max(0, focusedCol.value),
+      endCol: Math.max(0, focusedCol.value),
+    };
+    text = formatGridDelimited(rowsList, props.columns, {
+      delimiter,
+      includeHeaders,
+      range: fallbackRange,
+    });
+  } else if (includeHeaders) {
+    text = formatGridDelimited([], props.columns, {
+      delimiter,
+      includeHeaders: true,
+    });
+  }
+
+  if (text.length > 0 || includeHeaders) {
+    void copyToClipboard(text);
+    emit('copy', text);
+  }
+}
+
+function handleCopyMenuAction(delimiter: string, includeHeaders: boolean) {
+  performCopy(delimiter, includeHeaders);
+  copyMenuCtrl?.close();
 }
 
 function scrollToRow(index: number, align: VirtualScrollAlign = 'auto') {
@@ -586,7 +802,9 @@ function scrollToCol(colIndex: number) {
   }
   if (col.pinned === 'left' || col.pinned === 'right') return;
 
-  let pinnedLeftTotal = hasCheckCol.value && hasPinnedLeft.value ? 36 : 0;
+  let pinnedLeftTotal =
+    (hasCheckCol.value && (hasPinnedLeft.value || props.rowNumbers) ? 36 : 0) +
+    rowNumWidth.value;
   let pinnedRightTotal = 0;
   for (const c of props.columns) {
     if (c.pinned === 'left') pinnedLeftTotal += getEffectiveColWidth(c);
@@ -600,7 +818,7 @@ function scrollToCol(colIndex: number) {
     colStart = targetEl.offsetLeft;
     colEnd = colStart + targetEl.offsetWidth;
   } else {
-    let acc = hasCheckCol.value ? 36 : 0;
+    let acc = leadingGutterWidth.value;
     for (let i = 0; i < colIndex; i += 1) {
       acc += getEffectiveColWidth(props.columns[i]);
     }
@@ -619,6 +837,58 @@ function scrollToCol(colIndex: number) {
   }
 }
 
+function onCellPointerDown(rowIndex: number, colIndex: number, event: PointerEvent) {
+  if (event.button !== 0 || !props.cellSelection) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('button, a, input, select, textarea')) return;
+
+  focusedRow.value = rowIndex;
+  focusedCol.value = colIndex;
+  gridHasFocus.value = true;
+  viewportEl.value?.focus({ preventScroll: true });
+
+  if (event.shiftKey && rangeStart.value) {
+    rangeEnd.value = { row: rowIndex, col: colIndex };
+  } else {
+    rangeStart.value = { row: rowIndex, col: colIndex };
+    rangeEnd.value = { row: rowIndex, col: colIndex };
+  }
+
+  stopDragListeners?.();
+  isDraggingRange = true;
+  const endDrag = () => {
+    isDraggingRange = false;
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
+    stopDragListeners = null;
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    stopDragListeners = endDrag;
+  }
+}
+
+function onCellPointerEnter(rowIndex: number, colIndex: number) {
+  if (!isDraggingRange || !props.cellSelection) return;
+  rangeEnd.value = { row: rowIndex, col: colIndex };
+  focusedRow.value = rowIndex;
+  focusedCol.value = colIndex;
+}
+
+function onRowNumberClick(rowIndex: number, event: MouseEvent) {
+  event.stopPropagation();
+  focusedRow.value = rowIndex;
+  focusedCol.value = 0;
+  gridHasFocus.value = true;
+  viewportEl.value?.focus({ preventScroll: true });
+  if (props.cellSelection && props.columns.length > 0) {
+    const startRow = event.shiftKey && rangeStart.value ? rangeStart.value.row : rowIndex;
+    rangeStart.value = { row: startRow, col: 0 };
+    rangeEnd.value = { row: rowIndex, col: props.columns.length - 1 };
+  }
+}
+
 function onRowClickInternal(row: T, rowIndex: number, colIndex: number, event: MouseEvent) {
   focusedRow.value = rowIndex;
   focusedCol.value = colIndex;
@@ -627,6 +897,14 @@ function onRowClickInternal(row: T, rowIndex: number, colIndex: number, event: M
   const interactive = target?.closest('button, a, input, select, textarea');
   if (!interactive) {
     viewportEl.value?.focus({ preventScroll: true });
+    if (props.cellSelection) {
+      if (event.shiftKey && rangeStart.value) {
+        rangeEnd.value = { row: rowIndex, col: colIndex };
+      } else if (!isDraggingRange) {
+        rangeStart.value = { row: rowIndex, col: colIndex };
+        rangeEnd.value = { row: rowIndex, col: colIndex };
+      }
+    }
     if (selectionMode.value === 'single') {
       selectRowAt(rowIndex, false, event.metaKey || event.ctrlKey);
     } else if (selectionMode.value === 'multiple' && (event.shiftKey || event.metaKey || event.ctrlKey)) {
@@ -650,11 +928,65 @@ function onRowDblClick(row: T, rowIndex: number) {
 
 function onRowContextMenuInternal(row: T, rowIndex: number, event: MouseEvent) {
   focusedRow.value = rowIndex;
+  const target = event.target as HTMLElement | null;
+  const cellEl = target?.closest?.('.j-data-grid__cell[data-col-index]') as HTMLElement | null;
+  if (cellEl) {
+    const cIdx = Number(cellEl.dataset.colIndex);
+    if (Number.isInteger(cIdx) && cIdx >= 0) {
+      focusedCol.value = cIdx;
+      if (props.cellSelection && !isCellInRange(rowIndex, cIdx)) {
+        rangeStart.value = { row: rowIndex, col: cIdx };
+        rangeEnd.value = { row: rowIndex, col: cIdx };
+      }
+    }
+  }
   emit('rowContextmenu', row, rowIndex, event);
+  if (props.copyMenu && !event.defaultPrevented && copyMenuCtrl) {
+    event.preventDefault();
+    const anchor = cellEl ?? (event.currentTarget as HTMLElement | null) ?? viewportEl.value;
+    const isKbd = event.clientX === 0 && event.clientY === 0;
+    if (isKbd && anchor) {
+      copyMenuCtrl.openFor(anchor, {
+        keyboard: true,
+        align: 'bottom-start',
+        returnFocusTo: viewportEl.value ?? undefined,
+      });
+    } else {
+      copyMenuCtrl.openAt(event.clientX, event.clientY, {
+        keyboard: false,
+        anchor: anchor ?? undefined,
+        returnFocusTo: viewportEl.value ?? undefined,
+      });
+    }
+  }
+}
+
+function isEditableInputTarget(target: EventTarget | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (target as HTMLInputElement).type;
+    return type !== 'checkbox' && type !== 'radio' && type !== 'button';
+  }
+  return false;
 }
 
 function onViewportKeydown(event: KeyboardEvent) {
   gridHasFocus.value = true;
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.key === 'c' || event.key === 'C') &&
+    !isEditableInputTarget(event.target)
+  ) {
+    event.preventDefault();
+    performCopy('\t', false);
+    return;
+  }
+
   const vp = viewportEl.value;
   const pageRows = vp
     ? Math.max(1, Math.floor(vp.clientHeight / Math.max(1, effectiveRowHeight.value)) - 1)
@@ -668,9 +1000,24 @@ function onViewportKeydown(event: KeyboardEvent) {
     pageSize: pageRows,
     selectable: props.selectable,
     onNavigate: ({ rowIndex, colIndex, extendSelection }) => {
+      const prevRow = focusedRow.value;
       const prevCol = focusedCol.value;
       focusedRow.value = rowIndex;
       focusedCol.value = colIndex;
+      if (props.cellSelection) {
+        if (rowIndex < 0) {
+          rangeStart.value = null;
+          rangeEnd.value = null;
+        } else if (event.shiftKey) {
+          if (!rangeStart.value) {
+            rangeStart.value = { row: Math.max(0, prevRow), col: Math.max(0, prevCol) };
+          }
+          rangeEnd.value = { row: rowIndex, col: colIndex };
+        } else {
+          rangeStart.value = { row: rowIndex, col: colIndex };
+          rangeEnd.value = { row: rowIndex, col: colIndex };
+        }
+      }
       if (rowIndex >= 0) {
         scrollToRow(rowIndex, 'auto');
       }
@@ -684,7 +1031,18 @@ function onViewportKeydown(event: KeyboardEvent) {
     onToggleSelect: (rowIndex, extendSelection) => {
       selectRowAt(rowIndex, extendSelection, true);
     },
-    onSelectAll: selectionMode.value === 'multiple' ? selectAll : undefined,
+    onSelectAll:
+      selectionMode.value === 'multiple'
+        ? selectAll
+        : props.cellSelection && processedRows.value.length > 0 && props.columns.length > 0
+          ? () => {
+              rangeStart.value = { row: 0, col: 0 };
+              rangeEnd.value = {
+                row: processedRows.value.length - 1,
+                col: props.columns.length - 1,
+              };
+            }
+          : undefined,
     onActivate: (rowIndex) => {
       const row = processedRows.value[rowIndex];
       if (row !== undefined) emit('rowActivate', row, rowIndex);
@@ -743,7 +1101,10 @@ const rowsStyle = computed(() =>
   props.virtualized ? { '--_offset-y': `${offsetY.value}px` } : undefined,
 );
 
-const totalColCount = computed(() => props.columns.length + (hasCheckCol.value ? 1 : 0));
+const leadingGutterCols = computed(
+  () => (hasCheckCol.value ? 1 : 0) + (props.rowNumbers ? 1 : 0),
+);
+const totalColCount = computed(() => props.columns.length + leadingGutterCols.value);
 
 const renderedRowIndices = computed(() => {
   const len = processedRows.value.length;
@@ -782,6 +1143,7 @@ defineExpose({
     :data-density-mode="isDense ? 'dense' : undefined"
     :data-striped="striped ? '' : undefined"
     :data-bordered="bordered ? '' : undefined"
+    :data-cell-selection="cellSelection ? '' : undefined"
     :data-virtualized="virtualized ? undefined : 'false'"
     :aria-busy="loading ? 'true' : undefined"
     :style="rootStyle"
@@ -848,7 +1210,7 @@ defineExpose({
           role="columnheader"
           class="j-data-grid__head-cell j-data-grid__check"
           :aria-colindex="1"
-          :data-pinned="hasPinnedLeft ? 'left' : undefined"
+          :data-pinned="hasPinnedLeft || rowNumbers ? 'left' : undefined"
         >
           <input
             v-if="selectionMode === 'multiple'"
@@ -863,13 +1225,24 @@ defineExpose({
         </div>
 
         <div
+          v-if="rowNumbers"
+          role="columnheader"
+          class="j-data-grid__head-cell j-data-grid__row-num"
+          :aria-colindex="hasCheckCol ? 2 : 1"
+          data-pinned="left"
+          :style="rowNumStyle"
+        >
+          #
+        </div>
+
+        <div
           v-for="(col, cIdx) in columns"
           :id="`${gridId}-h-${cIdx}`"
           :key="col.key"
           :ref="(el) => bindHeadCellRef(el, col)"
           role="columnheader"
           class="j-data-grid__head-cell"
-          :aria-colindex="cIdx + (hasCheckCol ? 2 : 1)"
+          :aria-colindex="cIdx + leadingGutterCols + 1"
           :aria-sort="
             col.sortable
               ? sortLookup.get(col.key)?.direction === 'asc'
@@ -946,6 +1319,7 @@ defineExpose({
             "
             :data-odd="rIdx % 2 === 1 ? '' : undefined"
             :data-even="rIdx % 2 === 0 ? '' : undefined"
+            :data-tone="resolveRowTone(processedRows[rIdx], rIdx)"
             :data-row-index="rIdx"
             @dblclick="onRowDblClick(processedRows[rIdx], rIdx)"
             @contextmenu="(ev) => onRowContextMenuInternal(processedRows[rIdx], rIdx, ev)"
@@ -955,7 +1329,7 @@ defineExpose({
               role="gridcell"
               class="j-data-grid__cell j-data-grid__check"
               :aria-colindex="1"
-              :data-pinned="hasPinnedLeft ? 'left' : undefined"
+              :data-pinned="hasPinnedLeft || rowNumbers ? 'left' : undefined"
               @click="(ev) => onCheckboxClick(rIdx, ev)"
             >
               <input
@@ -971,19 +1345,37 @@ defineExpose({
             </div>
 
             <div
+              v-if="rowNumbers"
+              role="gridcell"
+              class="j-data-grid__cell j-data-grid__row-num"
+              :aria-colindex="hasCheckCol ? 2 : 1"
+              data-pinned="left"
+              :style="rowNumStyle"
+              @click="(ev) => onRowNumberClick(rIdx, ev)"
+            >
+              {{ rIdx + 1 }}
+            </div>
+
+            <div
               v-for="(col, cIdx) in columns"
               :id="`${gridId}-c-${rIdx}-${cIdx}`"
               :key="col.key"
               role="gridcell"
               class="j-data-grid__cell"
-              :aria-colindex="cIdx + (hasCheckCol ? 2 : 1)"
+              :aria-colindex="cIdx + leadingGutterCols + 1"
+              :data-col-key="col.key"
+              :data-col-index="cIdx"
               :data-align="col.align"
               :data-pinned="col.pinned"
               :data-mono="col.mono ? '' : undefined"
+              :data-tone="resolveColTone(processedRows[rIdx], col, rIdx)"
+              :data-in-range="isCellInRange(rIdx, cIdx) ? '' : undefined"
               :data-focused="
                 gridHasFocus && focusedRow === rIdx && focusedCol === cIdx ? '' : undefined
               "
               :style="getColStyle(col)"
+              @pointerdown="(ev) => onCellPointerDown(rIdx, cIdx, ev)"
+              @pointerenter="onCellPointerEnter(rIdx, cIdx)"
               @click="(ev) => onRowClickInternal(processedRows[rIdx], rIdx, cIdx, ev)"
             >
               <slot
@@ -1000,7 +1392,17 @@ defineExpose({
                   :column="col"
                   :row-index="rIdx"
                 >
-                  <span class="j-data-grid__cell-text">
+                  <span v-if="isRawNull(processedRows[rIdx], col)" class="j-data-grid__null">
+                    null
+                  </span>
+                  <a
+                    v-else-if="resolveColHref(processedRows[rIdx], col, rIdx)"
+                    class="j-data-grid__link"
+                    :href="resolveColHref(processedRows[rIdx], col, rIdx)"
+                  >
+                    {{ formatCell(processedRows[rIdx], col, rIdx) }}
+                  </a>
+                  <span v-else class="j-data-grid__cell-text">
                     {{ formatCell(processedRows[rIdx], col, rIdx) }}
                   </span>
                 </slot>
@@ -1009,6 +1411,40 @@ defineExpose({
           </div>
         </div>
       </div>
+    </div>
+
+    <div
+      v-if="copyMenu"
+      :id="`${gridId}-copy-menu`"
+      ref="copyMenuEl"
+      class="j-menu j-data-grid__copy-menu"
+      popover="auto"
+      role="menu"
+    >
+      <button
+        type="button"
+        class="j-menu__item j-data-grid__copy-item"
+        role="menuitem"
+        @click="handleCopyMenuAction('\t', false)"
+      >
+        <span>Copy</span>
+      </button>
+      <button
+        type="button"
+        class="j-menu__item j-data-grid__copy-item"
+        role="menuitem"
+        @click="handleCopyMenuAction('\t', true)"
+      >
+        <span>Copy with headers</span>
+      </button>
+      <button
+        type="button"
+        class="j-menu__item j-data-grid__copy-item"
+        role="menuitem"
+        @click="handleCopyMenuAction(',', true)"
+      >
+        <span>Copy as CSV</span>
+      </button>
     </div>
 
     <div v-if="showFooter || $slots.footer" class="j-data-grid__footer">

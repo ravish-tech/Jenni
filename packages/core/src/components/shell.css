@@ -337,14 +337,17 @@
     background-color: var(--j-bg);
   }
 
-  /* Off-canvas backdrop, mobile drawer toggle & mobile drill-down back button */
+  /* Off-canvas backdrop, mobile drawer toggle & mobile drill-down back button.
+   * Keep .j-shell__menu-trigger and .j-shell__back at (0,1,0) inside @layer jenni.components
+   * so they beat :where(.j-button) (0,0,0) even though forms.css loads after layout.css,
+   * while remaining inside @layer so unlayered consumer CSS still overrides cleanly. */
   :where(.j-shell__backdrop) {
     display: none;
   }
-  :where(.j-shell__menu-trigger) {
+  .j-shell__menu-trigger {
     display: none;
   }
-  :where(.j-shell__back) {
+  .j-shell__back {
     display: none;
   }
 
@@ -1014,7 +1017,7 @@
 
   /* Tablet Dual-Nav & IDE (720px – 899px): Secondary subnav/explorer becomes a slide-over drawer beside rail */
   @container j-shell (width >= 720px) and (width < 900px) {
-    :where(.j-shell:is([data-layout="dual-nav"], [data-layout="ide"]) .j-shell__menu-trigger) {
+    :where(.j-shell:is([data-layout="dual-nav"], [data-layout="ide"])) .j-shell__menu-trigger {
       display: inline-flex;
     }
     :where(
@@ -1167,13 +1170,13 @@
 
   /* Compact (< 720px): Off-canvas drawer, Adaptive BottomBar, and Split/Three-Pane drill-down */
   @container j-shell (width < 720px) {
-    :where(.j-shell__menu-trigger) {
+    .j-shell__menu-trigger {
       display: inline-flex;
     }
-    :where(.j-shell[data-layout="adaptive"] .j-shell__menu-trigger) {
+    :where(.j-shell[data-layout="adaptive"]) .j-shell__menu-trigger {
       display: none;
     }
-    :where(.j-shell__back) {
+    .j-shell__back {
       display: inline-flex;
     }
 

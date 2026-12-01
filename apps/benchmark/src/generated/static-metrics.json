@@ -1,56 +1,56 @@
 {
-  "generatedAt": "2026-11-26T00:52:59.913Z",
+  "generatedAt": "2026-12-01T18:16:24.033Z",
   "level": "core",
   "frameworks": [
     {
       "id": "jenni",
       "name": "jenni-core",
-      "package": "jenni-core@0.4.0",
+      "package": "jenni-core@0.5.0",
       "paradigm": "Zero-specificity @layer CSS + OKLCH tokens + native <dialog>/[popover] + O(1) delegated JS",
       "kit": {
         "css": {
-          "min": 92027,
-          "gzip": 15702,
-          "brotli": 13651
+          "min": 93805,
+          "gzip": 16013,
+          "brotli": 13924
         },
         "js": {
-          "min": 25597,
-          "gzip": 7055,
-          "brotli": 6288
+          "min": 26162,
+          "gzip": 7176,
+          "brotli": 6407
         },
         "total": {
-          "min": 117624,
-          "gzip": 22757,
-          "brotli": 19939
+          "min": 119967,
+          "gzip": 23189,
+          "brotli": 20331
         },
         "componentCount": 12,
-        "gzipPerComponent": 1896
+        "gzipPerComponent": 1932
       },
       "full": {
         "css": {
-          "min": 431945,
-          "gzip": 57589,
-          "brotli": 44207
+          "min": 450410,
+          "gzip": 60114,
+          "brotli": 45815
         },
         "js": {
-          "min": 288608,
-          "gzip": 80879,
-          "brotli": 67214
+          "min": 302022,
+          "gzip": 84387,
+          "brotli": 69988
         },
         "total": {
-          "min": 720553,
-          "gzip": 138468,
-          "brotli": 111421
+          "min": 752432,
+          "gzip": 144501,
+          "brotli": 115803
         },
-        "componentCount": 80,
-        "gzipPerComponent": 1731
+        "componentCount": 81,
+        "gzipPerComponent": 1784
       },
       "cssHygiene": {
-        "selectorCount": 3766,
+        "selectorCount": 3947,
         "importantCount": 0,
-        "customPropsCount": 387,
+        "customPropsCount": 420,
         "hasCascadeLayers": true,
-        "avgSpecificityScore": 11,
+        "avgSpecificityScore": 11.1,
         "maxSpecificityScore": 270,
         "runtimeCssInJs": false
       },
@@ -149,9 +149,9 @@
       "paradigm": "JIT utility classes + CSS-only component classes (no built-in JS ARIA/focus/anchor behaviors)",
       "kit": {
         "css": {
-          "min": 110962,
-          "gzip": 19350,
-          "brotli": 16620
+          "min": 110915,
+          "gzip": 19404,
+          "brotli": 16643
         },
         "js": {
           "min": 0,
@@ -159,12 +159,12 @@
           "brotli": 0
         },
         "total": {
-          "min": 110962,
-          "gzip": 19350,
-          "brotli": 16620
+          "min": 110915,
+          "gzip": 19404,
+          "brotli": 16643
         },
         "componentCount": 12,
-        "gzipPerComponent": 1613
+        "gzipPerComponent": 1617
       },
       "full": {
         "css": {
@@ -186,11 +186,11 @@
         "gzipPerComponent": 1147
       },
       "cssHygiene": {
-        "selectorCount": 805,
-        "importantCount": 121,
+        "selectorCount": 842,
+        "importantCount": 108,
         "customPropsCount": 206,
         "hasCascadeLayers": true,
-        "avgSpecificityScore": 13.8,
+        "avgSpecificityScore": 14.4,
         "maxSpecificityScore": 80,
         "runtimeCssInJs": false
       },
@@ -292,52 +292,52 @@
         {
           "id": "jenni",
           "name": "jenni-core",
-          "package": "jenni-core@0.4.0",
+          "package": "jenni-core@0.5.0",
           "paradigm": "Zero-specificity @layer CSS + OKLCH tokens + native <dialog>/[popover] + O(1) delegated JS",
           "kit": {
             "css": {
-              "min": 92027,
-              "gzip": 15702,
-              "brotli": 13651
+              "min": 93805,
+              "gzip": 16013,
+              "brotli": 13924
             },
             "js": {
-              "min": 25597,
-              "gzip": 7055,
-              "brotli": 6288
+              "min": 26162,
+              "gzip": 7176,
+              "brotli": 6407
             },
             "total": {
-              "min": 117624,
-              "gzip": 22757,
-              "brotli": 19939
+              "min": 119967,
+              "gzip": 23189,
+              "brotli": 20331
             },
             "componentCount": 12,
-            "gzipPerComponent": 1896
+            "gzipPerComponent": 1932
           },
           "full": {
             "css": {
-              "min": 431945,
-              "gzip": 57589,
-              "brotli": 44207
+              "min": 450410,
+              "gzip": 60114,
+              "brotli": 45815
             },
             "js": {
-              "min": 288608,
-              "gzip": 80879,
-              "brotli": 67214
+              "min": 302022,
+              "gzip": 84387,
+              "brotli": 69988
             },
             "total": {
-              "min": 720553,
-              "gzip": 138468,
-              "brotli": 111421
+              "min": 752432,
+              "gzip": 144501,
+              "brotli": 115803
             },
-            "componentCount": 80,
-            "gzipPerComponent": 1731
+            "componentCount": 81,
+            "gzipPerComponent": 1784
           },
           "cssHygiene": {
-            "selectorCount": 3766,
+            "selectorCount": 3947,
             "importantCount": 0,
-            "customPropsCount": 387,
+            "customPropsCount": 420,
             "hasCascadeLayers": true,
-            "avgSpecificityScore": 11,
+            "avgSpecificityScore": 11.1,
             "maxSpecificityScore": 270,
             "runtimeCssInJs": false
           },
@@ -436,9 +436,9 @@
           "paradigm": "JIT utility classes + CSS-only component classes (no built-in JS ARIA/focus/anchor behaviors)",
           "kit": {
             "css": {
-              "min": 110962,
-              "gzip": 19350,
-              "brotli": 16620
+              "min": 110915,
+              "gzip": 19404,
+              "brotli": 16643
             },
             "js": {
               "min": 0,
@@ -446,12 +446,12 @@
               "brotli": 0
             },
             "total": {
-              "min": 110962,
-              "gzip": 19350,
-              "brotli": 16620
+              "min": 110915,
+              "gzip": 19404,
+              "brotli": 16643
             },
             "componentCount": 12,
-            "gzipPerComponent": 1613
+            "gzipPerComponent": 1617
           },
           "full": {
             "css": {
@@ -473,11 +473,11 @@
             "gzipPerComponent": 1147
           },
           "cssHygiene": {
-            "selectorCount": 805,
-            "importantCount": 121,
+            "selectorCount": 842,
+            "importantCount": 108,
             "customPropsCount": 206,
             "hasCascadeLayers": true,
-            "avgSpecificityScore": 13.8,
+            "avgSpecificityScore": 14.4,
             "maxSpecificityScore": 80,
             "runtimeCssInJs": false
           },
@@ -584,63 +584,63 @@
         {
           "id": "jenni",
           "name": "jenni-vue",
-          "package": "jenni-vue@0.4.0",
+          "package": "jenni-vue@0.5.0",
           "paradigm": "Zero-<style> Vue 3 SFC primitives over jenni-core @layer CSS + native <dialog>/[popover]",
           "kit": {
             "css": {
-              "min": 92027,
-              "gzip": 15702,
-              "brotli": 13651
+              "min": 93805,
+              "gzip": 16013,
+              "brotli": 13924
             },
             "js": {
-              "min": 39127,
-              "gzip": 10163,
-              "brotli": 9039
+              "min": 66725,
+              "gzip": 18332,
+              "brotli": 16031
             },
             "total": {
-              "min": 131154,
-              "gzip": 25865,
-              "brotli": 22690
+              "min": 160530,
+              "gzip": 34345,
+              "brotli": 29955
             },
             "componentCount": 12,
-            "gzipPerComponent": 2155,
+            "gzipPerComponent": 2862,
             "withRuntime": {
-              "min": 232356,
-              "gzip": 56530,
-              "brotli": 50304
+              "min": 261747,
+              "gzip": 65199,
+              "brotli": 57527
             }
           },
           "full": {
             "css": {
-              "min": 431945,
-              "gzip": 57589,
-              "brotli": 44207
+              "min": 450410,
+              "gzip": 60114,
+              "brotli": 45815
             },
             "js": {
-              "min": 644888,
-              "gzip": 148696,
-              "brotli": 117631
+              "min": 709245,
+              "gzip": 169448,
+              "brotli": 129391
             },
             "total": {
-              "min": 1076833,
-              "gzip": 206285,
-              "brotli": 161838
+              "min": 1159655,
+              "gzip": 229562,
+              "brotli": 175206
             },
-            "componentCount": 128,
-            "gzipPerComponent": 1612
+            "componentCount": 130,
+            "gzipPerComponent": 1766
           },
           "cssHygiene": {
-            "selectorCount": 3766,
+            "selectorCount": 3947,
             "importantCount": 0,
-            "customPropsCount": 387,
+            "customPropsCount": 420,
             "hasCascadeLayers": true,
-            "avgSpecificityScore": 11,
+            "avgSpecificityScore": 11.1,
             "maxSpecificityScore": 270,
             "runtimeCssInJs": false
           },
           "htmlPayload": {
-            "rawBytes": 161896,
-            "gzipBytes": 1876,
+            "rawBytes": 168760,
+            "gzipBytes": 2075,
             "elementCount": 1923,
             "totalClassTokens": 1898,
             "avgClassesPerElement": 0.99
@@ -896,57 +896,57 @@
         {
           "id": "jenni",
           "name": "jenni-react",
-          "package": "jenni-react@0.4.0",
+          "package": "jenni-react@0.5.0",
           "paradigm": "React 19 native-ref TSX primitives over jenni-core @layer CSS + zero CSS-in-JS",
           "kit": {
             "css": {
-              "min": 92027,
-              "gzip": 15702,
-              "brotli": 13651
+              "min": 93805,
+              "gzip": 16013,
+              "brotli": 13924
             },
             "js": {
-              "min": 114785,
-              "gzip": 29875,
-              "brotli": 25903
+              "min": 57545,
+              "gzip": 16873,
+              "brotli": 14770
             },
             "total": {
-              "min": 206812,
-              "gzip": 45577,
-              "brotli": 39554
+              "min": 151350,
+              "gzip": 32886,
+              "brotli": 28694
             },
             "componentCount": 12,
-            "gzipPerComponent": 3798,
+            "gzipPerComponent": 2741,
             "withRuntime": {
-              "min": 507942,
-              "gzip": 120882,
-              "brotli": 102288
+              "min": 450499,
+              "gzip": 108243,
+              "brotli": 91644
             }
           },
           "full": {
             "css": {
-              "min": 431945,
-              "gzip": 57589,
-              "brotli": 44207
+              "min": 450410,
+              "gzip": 60114,
+              "brotli": 45815
             },
             "js": {
-              "min": 568453,
-              "gzip": 139260,
-              "brotli": 110012
+              "min": 626088,
+              "gzip": 156472,
+              "brotli": 121424
             },
             "total": {
-              "min": 1000398,
-              "gzip": 196849,
-              "brotli": 154219
+              "min": 1076498,
+              "gzip": 216586,
+              "brotli": 167239
             },
-            "componentCount": 86,
-            "gzipPerComponent": 2289
+            "componentCount": 87,
+            "gzipPerComponent": 2489
           },
           "cssHygiene": {
-            "selectorCount": 3766,
+            "selectorCount": 3947,
             "importantCount": 0,
-            "customPropsCount": 387,
+            "customPropsCount": 420,
             "hasCascadeLayers": true,
-            "avgSpecificityScore": 11,
+            "avgSpecificityScore": 11.1,
             "maxSpecificityScore": 270,
             "runtimeCssInJs": false
           },

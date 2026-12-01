@@ -2,6 +2,27 @@
 
 All notable changes to `jenni-core`, `jenni-vue`, and `jenni-react` are documented in this file.
 
+## [0.5.0] — 2026-12-01
+
+### Added
+- **Choice Grid & Radio Cards (`JChoiceGrid` + `JRadioCard` / `JChoiceCard`, `ChoiceGrid` + `RadioCard` / `ChoiceCard`, `createChoiceGrid`)**: Visual option card grid with leading icon tiles, descriptions, metadata addons, horizontal & vertical tile layouts, single-select `radiogroup` arrow-key selection, and `multiple` checkbox-card roving focus.
+- **App-Wide Configuration Provider (`provideJenni` / `JenniProvider`, `useJenniConfig`, `useJenniTheme`)**: Unified configuration for default overlay `teleport` target, icon registry resolver (including CSS font-icon `{ class: 'mdi mdi-...' }` descriptors via `parseFontIcon`), and color-scheme/density syncing.
+- **Auto-Styled Tree-Shaking Entry Points (`jenni-vue/styled`, `jenni-react/styled`) & `preserveModules` ESM Builds**: Per-component ESM modules and automatic per-component CSS side-effect entry points, plus extensionless `jenni-core/css/<slug>` imports and `components.json` manifest alias.
+- **Workbench, DataGrid, Tree, VirtualList & Combobox Upgrades**:
+  - `DataGrid`: Cell range selection, `Ctrl+C` / `Cmd+C` TSV clipboard copy, `formatGridDelimited` TSV/CSV export, double-click column resizer auto-fit, `rowNumbers`, built-in `copyMenu`, `rowTone` / `col.tone`, `col.href`, and muted `null` cells.
+  - `VirtualList` & `List`: `followOutput` (`stickToBottom`) streaming log pinning + `virtual` prop on `JList` / `List`.
+  - `TreeView`: Inline `"Retry"` error row on failed lazy loads, `@activate`, `@contextmenu`, and `virtual` mode.
+  - `Combobox`: `#option` / `renderOption`, `allowCustom`, and built-in async `search(query, signal)` with debounce and `AbortController` cancellation.
+  - `Toolbar` & `StatusBar`: Automatic adjacent group/item separators, `JToolbar` responsive `overflow` menu, and `JDocumentTabs` / `DocumentTabs` + `JStatusItem` / `StatusItem` aliases.
+  - `Avatar` & `Badge`: `tone="auto"` deterministic 12-hue entity color shorthand.
+  - `Theme`: `getToken(name, { mode, format: 'hex' | 'rgb' | 'css' })` live/static token resolver.
+
+### Fixed
+- **Desktop AppShell Menu Trigger Specificity (`shell.css`)**: Increased `.j-shell__menu-trigger` and `.j-shell__back` to `(0,1,0)` inside `@layer jenni.components` so `<JButton class="j-shell__menu-trigger">` remains `display: none` on desktop even when `forms.css` loads after `layout.css`.
+- **TypeScript Declarations for CSS Subpaths (`jenni-core/css`)**: Added `"types": "./dist/css.d.ts"` across CSS export entries (`jenni-core/css`, `jenni-core/css/*`, `jenni-core/tokens.css`, `jenni-core/base.css`, `jenni-core/components/*.css`) so `vue-tsc` and `tsc` require zero manual `declare module` shims.
+- **`JNumberInput` / `NumberInput` Blur Precision & Clamped Parent Sync**: Stopped rounding typed decimal values to `step` precision on blur (`clampNumberValue` clamps `[min, max]` only), and re-synced `draft` to `modelValue` after flush when the parent clamps or rejects the blurred value.
+- **Direct `table > tr` Section Styling, `JCopyButton` Contrast & Sticky Error Toasts**: Matched direct `table > tr` section rows with `tbody` cell padding/hover/selection/hairlines, aligned `JCopyButton` contrast (`--_fg: var(--j-fg)`) and icon sizing with ghost `JButton`, and set `toast.promise` error toasts to stay open (`duration: 0`) until dismissed.
+
 ## [0.4.0] — 2026-11-25
 
 ### Added — Desktop & Workbench Enhancements (`#1`–`#11`)

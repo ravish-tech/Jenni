@@ -15,6 +15,7 @@ export interface JStatusBarProps {
   textSize?: JStatusBarTextSize;
   mono?: boolean;
   border?: JStatusBarBorder;
+  separators?: boolean;
   ariaLabel?: string;
   role?: string;
 }
@@ -26,6 +27,7 @@ const props = withDefaults(defineProps<JStatusBarProps>(), {
   textSize: 'xs',
   mono: false,
   border: 'top',
+  separators: true,
   ariaLabel: 'Status bar',
   role: 'region',
 });
@@ -48,6 +50,7 @@ const barStyle = computed(() =>
     :data-text="attr(textSize, 'xs')"
     :data-mono="mono ? '' : undefined"
     :data-border="attr(border, 'top')"
+    :data-separators="separators === false ? 'false' : undefined"
     :style="barStyle"
   >
     <div

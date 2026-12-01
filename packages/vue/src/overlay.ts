@@ -45,11 +45,15 @@ export {
 } from './overlay/JMenubarMenu.vue';
 export {
   default as JTabStrip,
+  default as JDocumentTabs,
   type TabStripItem,
+  type TabStripItem as DocumentTabItem,
   type TabStripSize,
   type TabStripIndicatorTone,
   type JTabStripProps,
+  type JTabStripProps as JDocumentTabsProps,
   type JTabStripHandle,
+  type JTabStripHandle as JDocumentTabsHandle,
 } from './overlay/JTabStrip.vue';
 export { toast, dismissToast, updateToast, promiseToast, toastFromResult } from 'jenni-core/behaviors/toast.js';
 export type {

@@ -9,6 +9,8 @@ description: >-
 **Jenni** *(pronounced “yenni”, `/ˈjɛni/`)* is a multi-tier web UI framework driven by **beauty, simplicity, and performance** — built in loving memory of Jenni, as a tribute to her grace and elegance.
 
 > **Respectful Naming Rule:** Treat the name with dignity. Keep it strictly to package/import identifiers (`jenni-core`, `jenni-vue`, `jenni-react`, `jenni-ui`) and any single top-level dedication. Never use the name casually in prose (*"the framework provides…"* rather than *"Jenni provides…"*) or in placeholder/mock brand strings.
+>
+> **Downstream Isolation Rule:** Never reference, mention, or include any downstream consuming application or client name anywhere in the framework codebase, comments, demos, tests, docs, changelogs, or releases.
 
 ---
 
@@ -16,7 +18,7 @@ description: >-
 
 Before using an unfamiliar component, inspect its AST-generated props, defaults, `v-model` bindings, events, slots, exposed methods, and granular CSS slug in the manifest:
 
-1. **Local workspace (`node_modules`):** `node_modules/jenni-core/manifest.json` (also bundled in `node_modules/jenni-vue/manifest.json`, `node_modules/jenni-react/manifest.json`, and `AGENTS.md` inside each package).
+1. **Local workspace (`node_modules`):** `node_modules/jenni-core/components.json` or `node_modules/jenni-core/manifest.json` (also bundled in `jenni-vue` and `jenni-react` alongside `AGENTS.md`).
 2. **Web fallback:** `https://ravish-tech.github.io/Jenni/COMPONENT_MANIFEST.json` and `https://ravish-tech.github.io/Jenni/llms-full.txt`.
 
 Quick lookup command in any consuming repo:
@@ -56,14 +58,17 @@ node -e 'const m=require("./node_modules/jenni-core/manifest.json"); console.log
 ## 3. Stylesheet Imports (Full vs. Granular Per-Component CSS)
 
 ```ts
-// Option 1: Full minified stylesheet — simplest for full apps
-import 'jenni-core/css';
+// Option 1: Automatic per-component CSS tree-shaking via bundler
+import { JButton, JDialog, JTabStrip } from 'jenni-vue/styled';
 
-// Option 2: Granular per-component minified CSS — smallest bundle
-import 'jenni-core/css/foundation.css'; // required once (tokens + base reset)
-import 'jenni-core/css/button.css';
-import 'jenni-core/css/tab-strip.css';
-import 'jenni-core/css/sidebar-layout.css';
+// Option 2: Granular per-component minified CSS (extension optional)
+import 'jenni-core/css/foundation'; // required once (tokens + base reset)
+import 'jenni-core/css/button';
+import 'jenni-core/css/tab-strip';
+import 'jenni-core/css/sidebar-layout';
+
+// Option 3: Full minified stylesheet — simplest for full apps
+import 'jenni-core/css';
 ```
 
 ---

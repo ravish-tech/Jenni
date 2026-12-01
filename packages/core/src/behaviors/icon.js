@@ -12,6 +12,17 @@
  */
 
 /**
+ * @typedef {Object} FontIconDefinition
+ * @property {string} [class]
+ * @property {string} [className]
+ */
+
+/**
+ * @typedef {Object} ParsedFontIcon
+ * @property {string} className
+ */
+
+/**
  * @typedef {Object} ParsedSvgIcon
  * @property {string} viewBox
  * @property {string} body
@@ -21,7 +32,7 @@
 
 /**
  * @template [TComponent=unknown]
- * @typedef {string | SvgIconDefinition | TComponent} IconDefinition
+ * @typedef {string | SvgIconDefinition | FontIconDefinition | TComponent} IconDefinition
  */
 
 /**
@@ -709,6 +720,30 @@ function sanitizePaintAttr(val) {
     return undefined;
   }
   return val;
+}
+
+/**
+ * Check whether an icon definition represents a CSS icon-font class descriptor
+ * (`{ class: 'mdi mdi-play' }` or `{ className: 'mdi mdi-play' }`) rather than
+ * declarative SVG markup or a framework component.
+ * @param {unknown} def
+ * @returns {ParsedFontIcon | null}
+ */
+export function parseFontIcon(def) {
+  if (
+    def &&
+    typeof def === 'object' &&
+    ('class' in def || 'className' in def) &&
+    !('body' in def) &&
+    !('render' in def) &&
+    !('setup' in def) &&
+    !('$$typeof' in def)
+  ) {
+    const raw = /** @type {{ class?: unknown; className?: unknown }} */ (def);
+    const cls = String(raw.class || raw.className || '').trim();
+    return cls ? { className: cls } : null;
+  }
+  return null;
 }
 
 /**

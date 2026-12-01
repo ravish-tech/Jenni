@@ -1,13 +1,18 @@
 import {
+  cloneElement,
+  isValidElement,
   useCallback,
   useEffect,
   useId,
   useRef,
   type ComponentProps,
   type ReactNode,
+  type Ref,
   type ToggleEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { createPopover } from 'jenni-core/behaviors/popover.js';
+import { useTeleportPortal } from '../composables/JenniProvider';
 import {
   alignAttr,
   cx,
@@ -33,6 +38,8 @@ export interface PopoverProps extends Omit<ComponentProps<'div'>, 'children'> {
   size?: OverlaySize;
   padding?: 'none';
   arrow?: boolean;
+  /** Portal `.j-popover` panel into `document.body` (or selector / element); defaults to `config?.teleport ?? false`. */
+  teleport?: boolean | string | HTMLElement;
   children?: ReactNode | ((api: { close: () => void }) => ReactNode);
 }
 
@@ -47,6 +54,7 @@ export function Popover({
   size = 'md',
   padding,
   arrow,
+  teleport,
   id: idProp,
   className,
   onToggle,
@@ -57,7 +65,9 @@ export function Popover({
   const autoId = useId();
   const id = idProp ?? autoId;
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const [isOpen, setOpen] = useControllable(open, defaultOpen ?? false, onOpenChange);
+  const { shouldPortal, portalTarget, mounted } = useTeleportPortal(teleport, false);
   const hasTrigger = trigger != null;
 
   const close = useCallback(() => {
@@ -76,13 +86,13 @@ export function Popover({
     const panel = panelRef.current;
     if (!panel) return;
     const triggerEl = (hasTrigger
-      ? panel.previousElementSibling
+      ? (triggerRef.current ?? (!shouldPortal ? panel.previousElementSibling : null))
       : anchor
         ? document.getElementById(anchor)
         : null) as HTMLElement | null;
     if (!triggerEl) return;
     return createPopover(triggerEl, panel, { side });
-  }, [hasTrigger, anchor, side]);
+  }, [hasTrigger, anchor, side, shouldPortal, portalTarget, mounted]);
 
   useEffect(() => {
     const el = panelRef.current;
@@ -101,7 +111,7 @@ export function Popover({
         /* ignore */
       }
     }
-  }, [isOpen, open]);
+  }, [isOpen, open, shouldPortal, portalTarget, mounted]);
 
   const handleToggle = (e: ToggleEvent<HTMLDivElement>) => {
     onToggle?.(e);
@@ -109,24 +119,32 @@ export function Popover({
     setOpen(next);
   };
 
+  const renderedTrigger = isValidElement<{ ref?: Ref<HTMLElement> }>(trigger)
+    ? cloneElement(trigger, { ref: mergeRefs(trigger.props.ref, triggerRef) })
+    : trigger;
+
+  const panelNode = (
+    <div
+      {...rest}
+      id={id}
+      ref={mergeRefs(panelRef, ref)}
+      className={cx('j-popover', className)}
+      popover="auto"
+      data-side={side}
+      data-align={alignAttr(align)}
+      data-size={sizeAttr(size)}
+      data-padding={padding}
+      data-arrow={flag(arrow)}
+      onToggle={handleToggle}
+    >
+      {typeof children === 'function' ? children({ close }) : children}
+    </div>
+  );
+
   return (
     <>
-      {trigger}
-      <div
-        {...rest}
-        id={id}
-        ref={mergeRefs(panelRef, ref)}
-        className={cx('j-popover', className)}
-        popover="auto"
-        data-side={side}
-        data-align={alignAttr(align)}
-        data-size={sizeAttr(size)}
-        data-padding={padding}
-        data-arrow={flag(arrow)}
-        onToggle={handleToggle}
-      >
-        {typeof children === 'function' ? children({ close }) : children}
-      </div>
+      {renderedTrigger}
+      {!shouldPortal ? panelNode : portalTarget ? createPortal(panelNode, portalTarget) : null}
     </>
   );
 }

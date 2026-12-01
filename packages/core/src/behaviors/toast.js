@@ -393,7 +393,7 @@ export async function promiseToast(promiseOrFn, messages) {
       ...resolved,
       tone: resolved.tone || 'danger',
       loading: false,
-      duration: resolved.duration ?? messages.duration,
+      duration: resolved.duration ?? messages.duration ?? 0,
     };
   };
 

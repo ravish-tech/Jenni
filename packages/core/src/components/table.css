@@ -259,13 +259,15 @@
   }
 
   /* ---- Body & Footer cells ---- */
-  :where(.j-table) :where(tbody tr) {
+  :where(.j-table) :where(tbody tr),
+  :where(.j-table) > :where(tr) {
     --_cell-bg: var(--_frame-bg);
     background-color: var(--_cell-bg);
     transition: background-color var(--j-duration-fast) var(--j-ease-out);
   }
 
-  :where(.j-table) :where(tbody td, tbody th) {
+  :where(.j-table) :where(tbody td, tbody th),
+  :where(.j-table) > :where(tr) > :where(td, th) {
     block-size: var(--_row-h);
     padding: var(--_py) var(--_px);
     background-color: var(--_cell-bg);
@@ -275,19 +277,10 @@
     transition: background-color var(--j-duration-fast) var(--j-ease-out);
   }
 
-  :where(.j-table) :where(tbody th) {
+  :where(.j-table) :where(tbody th),
+  :where(.j-table) > :where(tr) > :where(th) {
     font-weight: var(--j-weight-medium);
     color: var(--j-fg);
-  }
-
-  :where(.j-table:not(:has(> tfoot))) :where(tbody tr:last-child) :where(td, th) {
-    border-block-end: 0;
-  }
-
-  :where(.j-table-wrap[data-variant="plain"], .j-data-table[data-variant="plain"])
-    :where(.j-table:not(:has(> tfoot)) tbody tr:last-child)
-    :where(td, th) {
-    border-block-end: 1px solid var(--j-border);
   }
 
   :where(.j-table) :where(tfoot td, tfoot th) {
@@ -307,7 +300,13 @@
       .j-data-table[data-variant="striped"],
       .j-table[data-variant="striped"]
     )
-    :where(tbody tr:nth-child(even):not([data-selected], [aria-selected="true"], [data-empty], .j-table__section-row)) {
+    :where(tbody tr:nth-child(even):not([data-selected], [aria-selected="true"], [data-empty], .j-table__section-row)),
+  :where(
+      .j-table-wrap[data-variant="striped"] .j-table,
+      .j-data-table[data-variant="striped"] .j-table,
+      .j-table[data-variant="striped"]
+    )
+    > :where(tr:nth-of-type(even):not([data-selected], [aria-selected="true"], [data-empty], .j-table__section-row)) {
     --_cell-bg: color-mix(in oklch, var(--j-surface-2) 58%, var(--_frame-bg));
   }
 
@@ -318,18 +317,28 @@
         .j-data-table[data-hover],
         .j-table[data-hover]
       )
-      :where(tbody tr:not([data-selected], [aria-selected="true"], [data-empty], .j-table__section-row):hover) {
+      :where(tbody tr:not([data-selected], [aria-selected="true"], [data-empty], .j-table__section-row):hover),
+    :where(
+        .j-table-wrap[data-hover] .j-table,
+        .j-data-table[data-hover] .j-table,
+        .j-table[data-hover]
+      )
+      > :where(tr:not([data-selected], [aria-selected="true"], [data-empty], .j-table__section-row):hover) {
       --_cell-bg: var(--j-surface-2);
     }
   }
 
   /* ---- Selected rows ---- */
-  :where(.j-table) :where(tbody tr[data-selected], tbody tr[aria-selected="true"]) {
+  :where(.j-table) :where(tbody tr[data-selected], tbody tr[aria-selected="true"]),
+  :where(.j-table) > :where(tr[data-selected], tr[aria-selected="true"]) {
     --_cell-bg: color-mix(in oklch, var(--j-accent-soft) 68%, var(--_frame-bg));
   }
 
   :where(.j-table)
     :where(tbody tr[data-selected], tbody tr[aria-selected="true"])
+    > :where(td, th):first-child,
+  :where(.j-table)
+    > :where(tr[data-selected], tr[aria-selected="true"])
     > :where(td, th):first-child {
     box-shadow: inset 2px 0 0 var(--j-accent);
   }
@@ -364,7 +373,9 @@
   }
 
   :where(.j-table) :where(tbody tr[data-selected], tbody tr[aria-selected="true"]) :where([data-pin="start"]),
-  :where(.j-table[data-pin-first]) :where(tbody tr[data-selected], tbody tr[aria-selected="true"]) > :first-child:not([colspan]) {
+  :where(.j-table) > :where(tr[data-selected], tr[aria-selected="true"]) :where([data-pin="start"]),
+  :where(.j-table[data-pin-first]) :where(tbody tr[data-selected], tbody tr[aria-selected="true"]) > :first-child:not([colspan]),
+  :where(.j-table[data-pin-first]) > :where(tr[data-selected], tr[aria-selected="true"]) > :first-child:not([colspan]) {
     box-shadow: inset 2px 0 0 var(--j-accent), inset -1px 0 0 var(--j-border);
   }
 
@@ -489,11 +500,13 @@
   }
 
   /* ---- Collapsible section group rows ---- */
-  :where(.j-table) :where(tbody tr[hidden]) {
+  :where(.j-table) :where(tbody tr[hidden]),
+  :where(.j-table) > :where(tr[hidden]) {
     display: none;
   }
 
-  :where(.j-table) :where(tbody tr[tabindex]:focus-visible) {
+  :where(.j-table) :where(tbody tr[tabindex]:focus-visible),
+  :where(.j-table) > :where(tr[tabindex]:focus-visible) {
     outline: none;
     box-shadow: inset 0 0 0 2px var(--j-accent);
   }
@@ -503,12 +516,36 @@
     background-color: var(--_cell-bg);
   }
 
-  :where(.j-table) :where(tbody tr.j-table__section-row > .j-table__section-cell) {
+  :where(.j-table) :where(tbody tr.j-table__section-row > .j-table__section-cell),
+  :where(.j-table) > :where(tr.j-table__section-row) > :where(.j-table__section-cell) {
     block-size: auto;
     padding: 0;
     background-color: var(--_cell-bg);
     border-block-end: 1px solid var(--j-border);
     vertical-align: middle;
+  }
+
+  /* Strip bottom hairline only on the final visible body row when framed and no <tfoot> follows */
+  :where(.j-table:not(:has(> tfoot)))
+    > :where(tbody:not([hidden]):not(:has(~ tbody:not([hidden]), ~ tr:not([hidden]))))
+    > :where(tr:not([hidden]):not(:has(~ tr:not([hidden]))))
+    > :where(td, th),
+  :where(.j-table:not(:has(> tfoot)))
+    > :where(tr:not([hidden]):not(:has(~ tr:not([hidden]), ~ tbody:not([hidden]))))
+    > :where(td, th) {
+    border-block-end: 0;
+  }
+
+  :where(.j-table-wrap[data-variant="plain"], .j-data-table[data-variant="plain"])
+    :where(.j-table:not(:has(> tfoot)))
+    > :where(tbody:not([hidden]):not(:has(~ tbody:not([hidden]), ~ tr:not([hidden]))))
+    > :where(tr:not([hidden]):not(:has(~ tr:not([hidden]))))
+    > :where(td, th),
+  :where(.j-table-wrap[data-variant="plain"], .j-data-table[data-variant="plain"])
+    :where(.j-table:not(:has(> tfoot)))
+    > :where(tr:not([hidden]):not(:has(~ tr:not([hidden]), ~ tbody:not([hidden]))))
+    > :where(td, th) {
+    border-block-end: 1px solid var(--j-border);
   }
 
   :where(.j-table__section-bar) {

@@ -10,6 +10,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type ToggleEvent,
 } from 'react';
 import { anchorCombobox } from 'jenni-core/behaviors/combobox.js';
@@ -33,6 +34,7 @@ interface ComboboxBaseProps extends Omit<ComponentProps<'div'>, 'defaultValue' |
   invalid?: boolean;
   name?: string;
   filter?: boolean | ((option: ComboboxOption, query: string) => boolean);
+  allowCustom?: boolean;
   allowCustomValue?: boolean;
   freeSolo?: boolean;
   commitOnBlur?: boolean;
@@ -41,10 +43,15 @@ interface ComboboxBaseProps extends Omit<ComponentProps<'div'>, 'defaultValue' |
   loading?: boolean;
   loadingText?: string;
   debounce?: number;
+  search?: string | ((query: string, signal: AbortSignal) => Promise<ComboboxOption[]>);
   searchValue?: string;
   defaultSearchValue?: string;
   onSearchChange?: (query: string) => void;
   onSearch?: (query: string) => void;
+  renderOption?: (
+    option: ComboboxOption,
+    state: { selected: boolean; highlighted: boolean },
+  ) => ReactNode;
 }
 
 export interface ComboboxSingleProps extends ComboboxBaseProps {
@@ -99,6 +106,7 @@ export function Combobox(props: ComboboxProps) {
     invalid,
     name,
     filter = true,
+    allowCustom,
     allowCustomValue,
     freeSolo,
     commitOnBlur,
@@ -107,10 +115,12 @@ export function Combobox(props: ComboboxProps) {
     loading,
     loadingText = 'Searching…',
     debounce = 0,
+    search,
     searchValue,
     defaultSearchValue,
     onSearchChange,
     onSearch,
+    renderOption: renderOptionProp,
     className,
     onClick,
     ref,
@@ -123,6 +133,10 @@ export function Combobox(props: ComboboxProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listboxRef = useRef<HTMLDivElement | null>(null);
 
+  const isAsyncSearch = typeof search === 'function';
+  const controlledSearchStr =
+    searchValue !== undefined ? searchValue : typeof search === 'string' ? search : undefined;
+
   const [rawVal, setRawVal] = useControllable<string | string[] | null>(
     value as string | string[] | null | undefined,
     defaultValue !== undefined ? (defaultValue as string | string[] | null) : multiple ? [] : null,
@@ -130,38 +144,43 @@ export function Combobox(props: ComboboxProps) {
   );
 
   const [query, setQueryControllable] = useControllable<string>(
-    searchValue,
+    controlledSearchStr,
     defaultSearchValue ?? '',
     onSearchChange,
   );
 
   const [open, setOpen] = useState(false);
-  const [isTyping, setIsTyping] = useState(() => Boolean(searchValue ?? defaultSearchValue));
+  const [isTyping, setIsTyping] = useState(() => Boolean(controlledSearchStr ?? defaultSearchValue));
   const [activeValue, setActiveValue] = useState<string | null>(null);
+  const [asyncOptions, setAsyncOptions] = useState<ComboboxOption[] | null>(null);
+  const [asyncLoading, setAsyncLoading] = useState(false);
+
+  const effectiveLoading = Boolean(loading || asyncLoading);
+  const activeOptions = isAsyncSearch && asyncOptions !== null ? asyncOptions : options;
 
   const isTypingRef = useRef(isTyping);
   isTypingRef.current = isTyping;
-  const lastUserQueryRef = useRef<string | undefined>(searchValue);
-  const prevSearchValueRef = useRef<string | undefined>(searchValue);
+  const lastUserQueryRef = useRef<string | undefined>(controlledSearchStr);
+  const prevSearchValueRef = useRef<string | undefined>(controlledSearchStr);
 
   useEffect(() => {
-    if (prevSearchValueRef.current === searchValue) return;
-    prevSearchValueRef.current = searchValue;
-    if (searchValue === undefined) {
+    if (prevSearchValueRef.current === controlledSearchStr) return;
+    prevSearchValueRef.current = controlledSearchStr;
+    if (controlledSearchStr === undefined) {
       lastUserQueryRef.current = undefined;
       isTypingRef.current = false;
       setIsTyping(false);
       return;
     }
-    if (searchValue !== lastUserQueryRef.current) {
-      lastUserQueryRef.current = searchValue;
-      const nextTyping = searchValue.length > 0;
+    if (controlledSearchStr !== lastUserQueryRef.current) {
+      lastUserQueryRef.current = controlledSearchStr;
+      const nextTyping = controlledSearchStr.length > 0;
       isTypingRef.current = nextTyping;
       setIsTyping(nextTyping);
     }
-  }, [searchValue]);
+  }, [controlledSearchStr]);
 
-  const isFreeSolo = Boolean(allowCustomValue || freeSolo);
+  const isFreeSolo = Boolean(allowCustom || allowCustomValue || freeSolo);
   const effectiveCommitOnBlur =
     commitOnBlur !== undefined ? commitOnBlur : !multiple && isFreeSolo;
 
@@ -169,10 +188,19 @@ export function Combobox(props: ComboboxProps) {
   for (const opt of options) {
     knownOptionsRef.current.set(opt.value, opt);
   }
+  if (asyncOptions) {
+    for (const opt of asyncOptions) {
+      knownOptionsRef.current.set(opt.value, opt);
+    }
+  }
 
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
+  const asyncSearchFnRef = useRef(typeof search === 'function' ? search : null);
+  asyncSearchFnRef.current = typeof search === 'function' ? search : null;
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
 
   const clearSearchTimer = useCallback(() => {
     if (searchTimerRef.current !== null) {
@@ -181,13 +209,80 @@ export function Combobox(props: ComboboxProps) {
     }
   }, []);
 
+  const cancelAsyncSearch = useCallback(() => {
+    clearSearchTimer();
+    requestSeqRef.current += 1;
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
+    }
+    setAsyncLoading(false);
+  }, [clearSearchTimer]);
+
+  const runAsyncSearch = useCallback(
+    (nextQuery: string, immediate = false) => {
+      const provider = asyncSearchFnRef.current;
+      if (!provider) return;
+      clearSearchTimer();
+      if (activeAbortRef.current) {
+        activeAbortRef.current.abort();
+        activeAbortRef.current = null;
+      }
+      const seq = ++requestSeqRef.current;
+      const waitMs = immediate ? 0 : debounce > 0 ? debounce : 150;
+      setAsyncLoading(true);
+
+      const invoke = () => {
+        searchTimerRef.current = null;
+        const latestProvider = asyncSearchFnRef.current;
+        if (seq !== requestSeqRef.current || !latestProvider) return;
+        const controller = new AbortController();
+        activeAbortRef.current = controller;
+        Promise.resolve()
+          .then(() => latestProvider(nextQuery, controller.signal))
+          .then(
+            (results) => {
+              if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+              activeAbortRef.current = null;
+              setAsyncLoading(false);
+              const resolvedList = Array.isArray(results) ? results : [];
+              for (const opt of resolvedList) {
+                knownOptionsRef.current.set(opt.value, opt);
+              }
+              setAsyncOptions(resolvedList);
+            },
+            () => {
+              if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+              activeAbortRef.current = null;
+              setAsyncLoading(false);
+            },
+          );
+      };
+
+      if (waitMs <= 0) {
+        invoke();
+      } else {
+        searchTimerRef.current = setTimeout(invoke, waitMs);
+      }
+    },
+    [clearSearchTimer, debounce],
+  );
+
   const updateQuery = useCallback(
     (next: string, emitImmediateSearch = false, emitDebouncedSearch = false) => {
       lastUserQueryRef.current = next;
-      if (query !== next || searchValue !== undefined) {
-        if (query !== next || searchValue !== next) {
+      if (query !== next || controlledSearchStr !== undefined) {
+        if (query !== next || controlledSearchStr !== next) {
           setQueryControllable(next);
         }
+      }
+      if (asyncSearchFnRef.current) {
+        if (emitImmediateSearch) {
+          runAsyncSearch(next, true);
+        } else if (emitDebouncedSearch) {
+          runAsyncSearch(next, false);
+        }
+        return;
       }
       if (emitImmediateSearch) {
         clearSearchTimer();
@@ -205,10 +300,10 @@ export function Combobox(props: ComboboxProps) {
         }
       }
     },
-    [clearSearchTimer, debounce, query, searchValue, setQueryControllable],
+    [clearSearchTimer, controlledSearchStr, debounce, query, runAsyncSearch, setQueryControllable],
   );
 
-  useEffect(() => () => clearSearchTimer(), [clearSearchTimer]);
+  useEffect(() => () => cancelAsyncSearch(), [cancelAsyncSearch]);
 
   const selectedValues = useMemo<string[]>(() => {
     if (multiple) return Array.isArray(rawVal) ? rawVal : [];
@@ -217,16 +312,23 @@ export function Combobox(props: ComboboxProps) {
 
   const selectedSingleOption = useMemo(() => {
     if (multiple || typeof rawVal !== 'string' || !rawVal) return undefined;
-    return options.find((o) => o.value === rawVal) ?? knownOptionsRef.current.get(rawVal);
-  }, [multiple, options, rawVal]);
+    return (
+      activeOptions.find((o) => o.value === rawVal) ??
+      options.find((o) => o.value === rawVal) ??
+      knownOptionsRef.current.get(rawVal)
+    );
+  }, [multiple, activeOptions, options, rawVal]);
 
   const selectedChipOptions = useMemo(() => {
     if (!multiple) return [];
-    const map = new Map(options.map((o) => [o.value, o]));
+    const map = new Map(activeOptions.map((o) => [o.value, o]));
+    for (const o of options) {
+      if (!map.has(o.value)) map.set(o.value, o);
+    }
     return selectedValues.map(
       (v) => map.get(v) ?? knownOptionsRef.current.get(v) ?? { value: v, label: v },
     );
-  }, [multiple, options, selectedValues]);
+  }, [multiple, activeOptions, options, selectedValues]);
 
   const displayValue = multiple
     ? query
@@ -234,27 +336,32 @@ export function Combobox(props: ComboboxProps) {
       ? query
       : (selectedSingleOption?.label ?? (typeof rawVal === 'string' ? rawVal : ''));
 
-  const activeQuery = isTyping || searchValue !== undefined ? query : '';
+  const activeQuery = isTyping || controlledSearchStr !== undefined ? query : '';
+  const effectiveFilter = isAsyncSearch
+    ? typeof filter === 'function'
+      ? filter
+      : false
+    : filter;
 
   const filteredOptions = useMemo(() => {
-    if (filter === false) return options;
-    if (!activeQuery.trim()) return options;
-    const fn = typeof filter === 'function' ? filter : defaultFilter;
-    return options.filter((opt) => fn(opt, activeQuery));
-  }, [options, activeQuery, filter]);
+    if (effectiveFilter === false) return activeOptions;
+    if (!activeQuery.trim()) return activeOptions;
+    const fn = typeof effectiveFilter === 'function' ? effectiveFilter : defaultFilter;
+    return activeOptions.filter((opt) => fn(opt, activeQuery));
+  }, [activeOptions, activeQuery, effectiveFilter]);
 
   const creatableOption = useMemo<ComboboxOption | null>(() => {
-    if (!creatable || loading) return null;
+    if (!creatable || effectiveLoading) return null;
     const trimmed = activeQuery.trim();
     if (!trimmed) return null;
     const lower = trimmed.toLowerCase();
-    const exists = options.some(
+    const exists = activeOptions.some(
       (opt) => opt.value.toLowerCase() === lower || opt.label.toLowerCase() === lower,
     );
     if (exists) return null;
     const label = typeof creatable === 'function' ? creatable(trimmed) : `Create "${trimmed}"`;
     return { value: trimmed, label };
-  }, [creatable, loading, activeQuery, options]);
+  }, [creatable, effectiveLoading, activeQuery, activeOptions]);
 
   const groupedBuckets = useMemo<OptionBucket[]>(() => {
     const buckets: OptionBucket[] = [];
@@ -364,15 +471,15 @@ export function Combobox(props: ComboboxProps) {
       const trimmed = raw.trim();
       if (!trimmed || disabled) return;
 
-      if (emitCreateIfNew && creatable && !loading) {
+      if (emitCreateIfNew && creatable && !effectiveLoading) {
         const lower = trimmed.toLowerCase();
-        const exists = options.some(
+        const exists = activeOptions.some(
           (opt) => opt.value.toLowerCase() === lower || opt.label.toLowerCase() === lower,
         );
         if (!exists) onCreate?.(trimmed);
       }
 
-      clearSearchTimer();
+      cancelAsyncSearch();
       setIsTyping(false);
       updateQuery('');
 
@@ -387,14 +494,14 @@ export function Combobox(props: ComboboxProps) {
       }
     },
     [
-      clearSearchTimer,
+      activeOptions,
+      cancelAsyncSearch,
       creatable,
       disabled,
+      effectiveLoading,
       hideListbox,
-      loading,
       multiple,
       onCreate,
-      options,
       selectedValues,
       setRawVal,
       updateQuery,
@@ -420,13 +527,16 @@ export function Combobox(props: ComboboxProps) {
     const opened = e.newState === 'open';
     setOpen(opened);
     if (opened) {
+      if (isAsyncSearch && asyncOptions === null && !asyncLoading) {
+        runAsyncSearch(queryRef.current, true);
+      }
       if (!isTypingRef.current) {
         pickInitialHighlight(false, false);
       }
     } else {
       setActiveValue(null);
       if (commitPendingIfNeeded()) return;
-      clearSearchTimer();
+      cancelAsyncSearch();
       isTypingRef.current = false;
       setIsTyping(false);
       updateQuery('');
@@ -435,7 +545,7 @@ export function Combobox(props: ComboboxProps) {
 
   const selectCreatableOption = (opt: ComboboxOption) => {
     if (disabled) return;
-    clearSearchTimer();
+    cancelAsyncSearch();
     isTypingRef.current = false;
     setIsTyping(false);
     updateQuery('');
@@ -459,7 +569,8 @@ export function Combobox(props: ComboboxProps) {
       selectCreatableOption(opt);
       return;
     }
-    clearSearchTimer();
+    knownOptionsRef.current.set(opt.value, opt);
+    cancelAsyncSearch();
     isTypingRef.current = false;
     setIsTyping(false);
     updateQuery('');
@@ -502,15 +613,17 @@ export function Combobox(props: ComboboxProps) {
       const trimmed = v.trim();
       const lower = trimmed.toLowerCase();
       const regularMatch =
-        filter === false
-          ? options.length > 0
-          : options.some((opt) =>
-              typeof filter === 'function' ? filter(opt, v) : defaultFilter(opt, v),
+        effectiveFilter === false
+          ? activeOptions.length > 0
+          : activeOptions.some((opt) =>
+              typeof effectiveFilter === 'function'
+                ? effectiveFilter(opt, v)
+                : defaultFilter(opt, v),
             );
-      const existsExact = options.some(
+      const existsExact = activeOptions.some(
         (opt) => opt.value.toLowerCase() === lower || opt.label.toLowerCase() === lower,
       );
-      if (!regularMatch && creatable && !loading && trimmed && !existsExact) {
+      if (!regularMatch && creatable && !effectiveLoading && trimmed && !existsExact) {
         setActiveValue(trimmed);
       } else {
         setActiveValue(null);
@@ -528,7 +641,7 @@ export function Combobox(props: ComboboxProps) {
     }
     if (commitPendingIfNeeded()) return;
     if (isTypingRef.current) {
-      clearSearchTimer();
+      cancelAsyncSearch();
       isTypingRef.current = false;
       setIsTyping(false);
       updateQuery('');
@@ -586,7 +699,7 @@ export function Combobox(props: ComboboxProps) {
         if (open || isTyping) {
           e.preventDefault();
           e.stopPropagation();
-          clearSearchTimer();
+          cancelAsyncSearch();
           isTypingRef.current = false;
           setIsTyping(false);
           updateQuery('');
@@ -617,8 +730,9 @@ export function Combobox(props: ComboboxProps) {
     showListbox();
   };
 
-  const renderOption = (opt: ComboboxOption) => {
+  const renderOptionItem = (opt: ComboboxOption) => {
     const selected = selectedValues.includes(opt.value);
+    const highlighted = activeValue === opt.value;
     return (
       <div
         id={optionDomId(opt.value)}
@@ -626,7 +740,7 @@ export function Combobox(props: ComboboxProps) {
         className="j-combobox__option"
         role="option"
         data-value={opt.value}
-        data-highlighted={flag(activeValue === opt.value)}
+        data-highlighted={flag(highlighted)}
         aria-selected={selected}
         aria-disabled={opt.disabled || undefined}
         onPointerEnter={() => {
@@ -634,12 +748,16 @@ export function Combobox(props: ComboboxProps) {
         }}
         onClick={() => selectOption(opt)}
       >
-        <div className="j-combobox__option-body">
-          <span className="j-combobox__option-label">{opt.label}</span>
-          {opt.description && (
-            <span className="j-combobox__option-description">{opt.description}</span>
-          )}
-        </div>
+        {renderOptionProp ? (
+          renderOptionProp(opt, { selected, highlighted })
+        ) : (
+          <div className="j-combobox__option-body">
+            <span className="j-combobox__option-label">{opt.label}</span>
+            {opt.description && (
+              <span className="j-combobox__option-description">{opt.description}</span>
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -652,7 +770,7 @@ export function Combobox(props: ComboboxProps) {
         className={cx('j-combobox', className)}
         data-size={sizeAttr(size)}
         data-multiple={flag(multiple)}
-        data-loading={flag(loading)}
+        data-loading={flag(effectiveLoading)}
         data-disabled={flag(disabled)}
         aria-invalid={invalid || undefined}
         onClick={handleShellClick}
@@ -717,7 +835,7 @@ export function Combobox(props: ComboboxProps) {
         />
 
         <div className="j-combobox__controls">
-          {loading && <span className="j-combobox__spinner" aria-hidden="true" />}
+          {effectiveLoading && <span className="j-combobox__spinner" aria-hidden="true" />}
           {showClear && (
             <button
               type="button"
@@ -775,11 +893,11 @@ export function Combobox(props: ComboboxProps) {
         popover="auto"
         role="listbox"
         aria-multiselectable={multiple || undefined}
-        aria-busy={loading || undefined}
+        aria-busy={effectiveLoading || undefined}
         onPointerDown={(e) => e.preventDefault()}
         onToggle={handleToggle}
       >
-        {loading && groupedBuckets.length > 0 && (
+        {effectiveLoading && groupedBuckets.length > 0 && (
           <div className="j-combobox__loading" data-inline="" role="status" aria-live="polite">
             <span className="j-combobox__spinner" aria-hidden="true" />
             <span>{loadingText}</span>
@@ -796,13 +914,13 @@ export function Combobox(props: ComboboxProps) {
                 aria-label={bucket.group}
               >
                 <div className="j-combobox__group-label">{bucket.group}</div>
-                {bucket.items.map(renderOption)}
+                {bucket.items.map(renderOptionItem)}
               </div>
             ) : (
-              <div key={`__ungrouped_${idx}`}>{bucket.items.map(renderOption)}</div>
+              <div key={`__ungrouped_${idx}`}>{bucket.items.map(renderOptionItem)}</div>
             ),
           )
-        ) : loading ? (
+        ) : effectiveLoading ? (
           <div className="j-combobox__loading" role="status" aria-live="polite">
             <span className="j-combobox__spinner" aria-hidden="true" />
             <span>{loadingText}</span>
@@ -836,7 +954,7 @@ export function Combobox(props: ComboboxProps) {
           </div>
         )}
 
-        {!loading && groupedBuckets.length === 0 && !creatableOption && (
+        {!effectiveLoading && groupedBuckets.length === 0 && !creatableOption && (
           <div className="j-combobox__empty">{emptyText}</div>
         )}
       </div>

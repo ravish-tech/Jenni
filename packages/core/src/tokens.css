@@ -208,6 +208,17 @@
     --j-chart-crosshair:      light-dark(oklch(55% 0.01 var(--j-hue-neutral) / 0.45), oklch(70% 0.008 var(--j-hue-neutral) / 0.45));
     --j-chart-tooltip-bg:     light-dark(oklch(100% 0 0 / 0.96), oklch(20.5% var(--j-chroma-neutral) var(--j-hue-neutral) / 0.96));
     --j-chart-tooltip-border: var(--j-border);
+    /* Sequential 5-stop ramp (follows --j-hue) & Diverging 5-stop ramp */
+    --j-chart-seq-1:          light-dark(oklch(88% 0.045 var(--j-hue)), oklch(32% 0.06 var(--j-hue)));
+    --j-chart-seq-2:          light-dark(oklch(76% 0.085 var(--j-hue)), oklch(46% 0.095 var(--j-hue)));
+    --j-chart-seq-3:          light-dark(oklch(63% 0.125 var(--j-hue)), oklch(60% 0.125 var(--j-hue)));
+    --j-chart-seq-4:          light-dark(oklch(50% 0.155 var(--j-hue)), oklch(73% 0.135 var(--j-hue)));
+    --j-chart-seq-5:          light-dark(oklch(38% 0.135 var(--j-hue)), oklch(85% 0.095 var(--j-hue)));
+    --j-chart-div-1:          light-dark(oklch(48% 0.15 var(--j-hue)),  oklch(68% 0.135 var(--j-hue)));
+    --j-chart-div-2:          light-dark(oklch(70% 0.085 var(--j-hue)), oklch(48% 0.085 var(--j-hue)));
+    --j-chart-div-3:          light-dark(oklch(90% 0.006 var(--j-hue-neutral)), oklch(30% 0.007 var(--j-hue-neutral)));
+    --j-chart-div-4:          light-dark(oklch(72% 0.105 32),           oklch(50% 0.105 32));
+    --j-chart-div-5:          light-dark(oklch(53% 0.165 25),           oklch(68% 0.15 25));
 
     /* ---- Code & syntax highlighting (CodeMirror / Shiki / Monaco) ---- */
     --j-code-bg:            light-dark(oklch(97.8% 0.004 var(--j-hue-neutral)), oklch(16.2% 0.005 var(--j-hue-neutral)));
@@ -215,6 +226,7 @@
     --j-code-gutter-bg:     light-dark(oklch(96.4% 0.005 var(--j-hue-neutral)), oklch(15.2% 0.005 var(--j-hue-neutral)));
     --j-code-gutter-fg:     light-dark(oklch(62% 0.008 var(--j-hue-neutral)),   oklch(48% 0.008 var(--j-hue-neutral)));
     --j-code-line-active:   light-dark(oklch(94.2% 0.008 var(--j-hue-neutral) / 0.65), oklch(23% 0.008 var(--j-hue-neutral) / 0.65));
+    --j-code-line-highlight: light-dark(oklch(92.5% 0.03 var(--j-hue) / 0.55), oklch(28.5% 0.05 var(--j-hue) / 0.44));
     --j-code-selection:     light-dark(oklch(88% 0.045 var(--j-hue) / 0.55),    oklch(34% 0.065 var(--j-hue) / 0.55));
     --j-code-cursor:        var(--j-accent);
     --j-syntax-keyword:     light-dark(oklch(48% 0.165 295), oklch(74% 0.135 295));
@@ -233,6 +245,13 @@
     --j-syntax-regexp:      light-dark(oklch(48% 0.135 175), oklch(74% 0.12 175));
     --j-syntax-added:       light-dark(oklch(47% 0.13 155),  oklch(72% 0.125 155));
     --j-syntax-deleted:     light-dark(oklch(50% 0.165 25),  oklch(68% 0.15 25));
+    --j-code-keyword:       var(--j-syntax-keyword);
+    --j-code-string:        var(--j-syntax-string);
+    --j-code-number:        var(--j-syntax-number);
+    --j-code-comment:       var(--j-syntax-comment);
+    --j-code-type:          var(--j-syntax-type);
+    --j-code-function:      var(--j-syntax-function);
+    --j-code-variable:      var(--j-syntax-variable);
 
     /* ---- Terminal ANSI 16 palette (xterm.js ready) ---- */
     --j-term-bg:            light-dark(oklch(98.2% 0.003 var(--j-hue-neutral)), oklch(14.2% 0.005 var(--j-hue-neutral)));
@@ -256,6 +275,22 @@
     --j-ansi-bright-magenta: light-dark(oklch(57% 0.155 308), oklch(77% 0.135 308));
     --j-ansi-bright-cyan:    light-dark(oklch(57% 0.12 196),  oklch(78% 0.105 196));
     --j-ansi-bright-white:   light-dark(oklch(96% 0.003 var(--j-hue-neutral)), oklch(96.5% 0.003 var(--j-hue-neutral)));
+    --j-ansi-0:              var(--j-ansi-black);
+    --j-ansi-1:              var(--j-ansi-red);
+    --j-ansi-2:              var(--j-ansi-green);
+    --j-ansi-3:              var(--j-ansi-yellow);
+    --j-ansi-4:              var(--j-ansi-blue);
+    --j-ansi-5:              var(--j-ansi-magenta);
+    --j-ansi-6:              var(--j-ansi-cyan);
+    --j-ansi-7:              var(--j-ansi-white);
+    --j-ansi-8:              var(--j-ansi-bright-black);
+    --j-ansi-9:              var(--j-ansi-bright-red);
+    --j-ansi-10:             var(--j-ansi-bright-green);
+    --j-ansi-11:             var(--j-ansi-bright-yellow);
+    --j-ansi-12:             var(--j-ansi-bright-blue);
+    --j-ansi-13:             var(--j-ansi-bright-magenta);
+    --j-ansi-14:             var(--j-ansi-bright-cyan);
+    --j-ansi-15:             var(--j-ansi-bright-white);
   }
 
   [data-theme="light"] { color-scheme: light; }

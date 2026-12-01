@@ -11,6 +11,7 @@ import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -23,15 +24,22 @@ import {
 import {
   attachColumnResize,
   filterGridRows,
+  formatGridDelimited,
   handleGridKeydown,
   nextGridSorts,
   sortGridRows,
   type GridSortDirection,
 } from 'jenni-core/behaviors/data-grid.js';
+import { copyToClipboard } from 'jenni-core/behaviors/code-block.js';
+import {
+  createContextMenu,
+  type ContextMenuController,
+} from 'jenni-core/behaviors/context-menu.js';
 
 export type DataGridAlign = 'start' | 'center' | 'end';
 export type DataGridSortDirection = GridSortDirection;
 export type DataGridSelectable = boolean | 'single' | 'multiple';
+export type DataGridTone = 'accent' | 'neutral' | 'danger' | 'success' | 'warning' | 'info';
 
 export interface DataGridSort {
   key: string;
@@ -51,6 +59,8 @@ export interface DataGridColumn<T = any> {
   resizable?: boolean;
   pinned?: 'left' | 'right';
   mono?: boolean;
+  tone?: DataGridTone | ((value: any, row: T, rowIndex: number) => string | undefined);
+  href?: string | ((value: any, row: T, rowIndex: number) => string | undefined);
   format?: (value: any, row: T, rowIndex: number) => string;
   comparator?: (a: T, b: T) => number;
   render?: (value: any, row: T, rowIndex: number) => ReactNode;
@@ -77,7 +87,7 @@ export interface DataGridHandle {
 }
 
 export interface DataGridProps<T = any>
-  extends Omit<ComponentProps<'div'>, 'children' | 'onSelect' | 'ref'> {
+  extends Omit<ComponentProps<'div'>, 'children' | 'onSelect' | 'onCopy' | 'ref'> {
   rows: T[];
   columns: DataGridColumn<T>[];
   rowKey?: string | ((row: T, index: number) => string | number);
@@ -88,6 +98,10 @@ export interface DataGridProps<T = any>
   striped?: boolean;
   bordered?: boolean;
   selectable?: DataGridSelectable;
+  cellSelection?: boolean;
+  rowNumbers?: boolean;
+  copyMenu?: boolean;
+  rowTone?: (row: T, index: number) => DataGridTone | undefined;
   selectedKeys?: (string | number)[];
   defaultSelectedKeys?: (string | number)[];
   onSelectedKeysChange?: (selectedKeys: (string | number)[]) => void;
@@ -120,6 +134,7 @@ export interface DataGridProps<T = any>
     event: ReactMouseEvent<HTMLDivElement> | globalThis.MouseEvent,
   ) => void;
   onColumnResize?: (key: string, width: number) => void;
+  onCopy?: (tsv: string) => void;
   ref?: Ref<DataGridHandle>;
 }
 
@@ -168,6 +183,7 @@ interface ResizableHeaderCellProps<T> {
     event: ReactMouseEvent<HTMLButtonElement>,
   ) => void;
   onResize: (key: string, width: number) => void;
+  onAutoFit: (col: DataGridColumn<T>) => void;
   children: ReactNode;
 }
 
@@ -185,6 +201,7 @@ function HeaderCell<T>({
   onCellClick,
   onSortClick,
   onResize,
+  onAutoFit,
   children,
 }: ResizableHeaderCellProps<T>) {
   const cellRef = useRef<HTMLDivElement | null>(null);
@@ -192,6 +209,10 @@ function HeaderCell<T>({
   widthRef.current = widthOverride;
   const onResizeRef = useRef(onResize);
   onResizeRef.current = onResize;
+  const onAutoFitRef = useRef(onAutoFit);
+  onAutoFitRef.current = onAutoFit;
+  const colRef = useRef(col);
+  colRef.current = col;
 
   const setCellNode = useCallback(
     (el: HTMLDivElement | null) => {
@@ -210,6 +231,7 @@ function HeaderCell<T>({
       invert: col.pinned === 'right',
       getWidth: () => widthRef.current ?? el.getBoundingClientRect().width,
       onResize: (w) => onResizeRef.current(col.key, w),
+      onAutoFit: () => onAutoFitRef.current(colRef.current),
     });
   }, [col.key, col.resizable, col.minWidth, col.maxWidth, col.pinned]);
 
@@ -267,6 +289,43 @@ function HeaderCell<T>({
   );
 }
 
+function readHorizontalPadding(el: HTMLElement): number {
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const cs = window.getComputedStyle(el);
+    const pl = parseFloat(cs.paddingLeft) || 0;
+    const pr = parseFloat(cs.paddingRight) || 0;
+    if (pl + pr > 0) return pl + pr;
+  }
+  return 20;
+}
+
+function measureNaturalInlineWidth(el: HTMLElement): number {
+  const prevFlex = el.style.flex;
+  const prevWidth = el.style.width;
+  const prevMaxWidth = el.style.maxWidth;
+  el.style.flex = '0 0 auto';
+  el.style.width = 'max-content';
+  el.style.maxWidth = 'none';
+  const measured = el.scrollWidth || el.getBoundingClientRect().width;
+  el.style.flex = prevFlex;
+  el.style.width = prevWidth;
+  el.style.maxWidth = prevMaxWidth;
+  if (measured > 0) return measured;
+  return (el.textContent?.trim().length ?? 0) * 7.5;
+}
+
+function isEditableInputTarget(target: EventTarget | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (target as HTMLInputElement).type;
+    return type !== 'checkbox' && type !== 'radio' && type !== 'button';
+  }
+  return false;
+}
+
 export function DataGrid<T extends object = Record<string, any>>({
   rows,
   columns,
@@ -278,6 +337,10 @@ export function DataGrid<T extends object = Record<string, any>>({
   striped = false,
   bordered = false,
   selectable = false,
+  cellSelection = true,
+  rowNumbers = false,
+  copyMenu = false,
+  rowTone,
   selectedKeys,
   defaultSelectedKeys = [],
   onSelectedKeysChange,
@@ -306,6 +369,7 @@ export function DataGrid<T extends object = Record<string, any>>({
   onRowActivate,
   onRowContextMenu,
   onColumnResize,
+  onCopy,
   className,
   style,
   ref,
@@ -316,9 +380,13 @@ export function DataGrid<T extends object = Record<string, any>>({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const probeRef = useRef<HTMLDivElement | null>(null);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const copyMenuRef = useRef<HTMLDivElement | null>(null);
+  const copyMenuCtrlRef = useRef<ContextMenuController | null>(null);
   const ctrlRef = useRef<VirtualizerController | null>(null);
   const anchorIndexRef = useRef<number | null>(null);
   const headCellElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const isDraggingRangeRef = useRef(false);
+  const stopDragListenersRef = useRef<(() => void) | null>(null);
 
   const registerHeadCellEl = useCallback((key: string, el: HTMLDivElement | null) => {
     if (el) headCellElsRef.current.set(key, el);
@@ -335,6 +403,8 @@ export function DataGrid<T extends object = Record<string, any>>({
     col: 0,
   });
   const [gridHasFocus, setGridHasFocus] = useState(false);
+  const [rangeStart, setRangeStart] = useState<{ row: number; col: number } | null>(null);
+  const [rangeEnd, setRangeEnd] = useState<{ row: number; col: number } | null>(null);
 
   const isDense = dense || size === 'sm';
   const [cssRowHeight, setCssRowHeight] = useState(() => (isDense ? 28 : 34));
@@ -557,10 +627,129 @@ export function DataGrid<T extends object = Record<string, any>>({
     updateSelectedKeys(Array.from(merged));
   }, [processedKeys, selectionMode, activeSelectedKeys, updateSelectedKeys]);
 
+  useEffect(() => {
+    return () => {
+      stopDragListenersRef.current?.();
+      stopDragListenersRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!copyMenu) {
+      copyMenuCtrlRef.current?.destroy();
+      copyMenuCtrlRef.current = null;
+      return;
+    }
+    const menuEl = copyMenuRef.current;
+    if (!menuEl) return;
+    const ctrl = createContextMenu(null, menuEl, { loop: true, manageChecked: false });
+    copyMenuCtrlRef.current = ctrl;
+    return () => {
+      ctrl.destroy();
+      copyMenuCtrlRef.current = null;
+    };
+  }, [copyMenu]);
+
+  const normalizedRange = useMemo(() => {
+    if (!cellSelection || !rangeStart || !rangeEnd) return null;
+    if (processedRows.length === 0 || columns.length === 0) return null;
+    const maxR = Math.max(0, processedRows.length - 1);
+    const maxC = Math.max(0, columns.length - 1);
+    return {
+      startRow: Math.min(maxR, Math.max(0, Math.min(rangeStart.row, rangeEnd.row))),
+      endRow: Math.min(maxR, Math.max(0, Math.max(rangeStart.row, rangeEnd.row))),
+      startCol: Math.min(maxC, Math.max(0, Math.min(rangeStart.col, rangeEnd.col))),
+      endCol: Math.min(maxC, Math.max(0, Math.max(rangeStart.col, rangeEnd.col))),
+    };
+  }, [cellSelection, rangeStart, rangeEnd, processedRows.length, columns.length]);
+
+  const isCellInRange = useCallback(
+    (rIdx: number, cIdx: number): boolean => {
+      if (!normalizedRange) return false;
+      return (
+        rIdx >= normalizedRange.startRow &&
+        rIdx <= normalizedRange.endRow &&
+        cIdx >= normalizedRange.startCol &&
+        cIdx <= normalizedRange.endCol
+      );
+    },
+    [normalizedRange],
+  );
+
   const clearSelection = useCallback(() => {
     anchorIndexRef.current = null;
+    setRangeStart(null);
+    setRangeEnd(null);
     updateSelectedKeys([]);
   }, [updateSelectedKeys]);
+
+  const performCopy = useCallback(
+    (delimiter = '\t', includeHeaders = false) => {
+      if (columns.length === 0) return;
+      const hasMultiCellRange = Boolean(
+        normalizedRange &&
+          (normalizedRange.startRow !== normalizedRange.endRow ||
+            normalizedRange.startCol !== normalizedRange.endCol),
+      );
+
+      let text = '';
+      if (hasMultiCellRange && normalizedRange) {
+        text = formatGridDelimited(processedRows, columns, {
+          delimiter,
+          includeHeaders,
+          range: normalizedRange,
+        });
+      } else if (hasCheckCol && activeSelectedKeys.length > 0) {
+        const selRows = processedRows.filter((_, idx) => selectedSet.has(processedKeys[idx]));
+        text = formatGridDelimited(selRows, columns, {
+          delimiter,
+          includeHeaders,
+        });
+      } else if (processedRows.length > 0) {
+        const fallbackRange = normalizedRange ?? {
+          startRow: Math.max(0, focusedCell.row),
+          endRow: Math.max(0, focusedCell.row),
+          startCol: Math.max(0, focusedCell.col),
+          endCol: Math.max(0, focusedCell.col),
+        };
+        text = formatGridDelimited(processedRows, columns, {
+          delimiter,
+          includeHeaders,
+          range: fallbackRange,
+        });
+      } else if (includeHeaders) {
+        text = formatGridDelimited([], columns, {
+          delimiter,
+          includeHeaders: true,
+        });
+      }
+
+      if (text.length > 0 || includeHeaders) {
+        void copyToClipboard(text);
+        onCopy?.(text);
+      }
+    },
+    [
+      columns,
+      normalizedRange,
+      processedRows,
+      hasCheckCol,
+      activeSelectedKeys.length,
+      selectedSet,
+      processedKeys,
+      focusedCell.row,
+      focusedCell.col,
+      onCopy,
+    ],
+  );
+
+  const handleCopyMenuAction = useCallback(
+    (delimiter: string, includeHeaders: boolean) => {
+      performCopy(delimiter, includeHeaders);
+      copyMenuCtrlRef.current?.close();
+    },
+    [performCopy],
+  );
 
   const scrollToRow = useCallback(
     (index: number, align: VirtualScrollAlign = 'auto') => {
@@ -580,6 +769,25 @@ export function DataGrid<T extends object = Record<string, any>>({
   );
 
   const hasPinnedLeft = useMemo(() => columns.some((c) => c.pinned === 'left'), [columns]);
+  const rowNumWidth = useMemo(
+    () =>
+      rowNumbers
+        ? Math.max(40, String(Math.max(1, processedRows.length)).length * 8 + 20)
+        : 0,
+    [rowNumbers, processedRows.length],
+  );
+  const leadingGutterCols = (hasCheckCol ? 1 : 0) + (rowNumbers ? 1 : 0);
+  const leadingGutterWidth = (hasCheckCol ? 36 : 0) + rowNumWidth;
+  const rowNumStyle = useMemo<CSSProperties>(
+    () =>
+      ({
+        inlineSize: `${rowNumWidth}px`,
+        minInlineSize: `${rowNumWidth}px`,
+        maxInlineSize: `${rowNumWidth}px`,
+        '--_pin-offset': `${hasCheckCol ? 36 : 0}px`,
+      }) as CSSProperties,
+    [rowNumWidth, hasCheckCol],
+  );
 
   const getEffectiveColWidth = useCallback(
     (col: DataGridColumn<T>): number => {
@@ -606,7 +814,8 @@ export function DataGrid<T extends object = Record<string, any>>({
       }
       if (col.pinned === 'left' || col.pinned === 'right') return;
 
-      let pinnedLeftTotal = hasCheckCol && hasPinnedLeft ? 36 : 0;
+      let pinnedLeftTotal =
+        (hasCheckCol && (hasPinnedLeft || rowNumbers) ? 36 : 0) + rowNumWidth;
       let pinnedRightTotal = 0;
       for (const c of columns) {
         if (c.pinned === 'left') pinnedLeftTotal += getEffectiveColWidth(c);
@@ -620,7 +829,7 @@ export function DataGrid<T extends object = Record<string, any>>({
         colStart = targetEl.offsetLeft;
         colEnd = colStart + targetEl.offsetWidth;
       } else {
-        let acc = hasCheckCol ? 36 : 0;
+        let acc = leadingGutterWidth;
         for (let i = 0; i < colIndex; i += 1) {
           acc += getEffectiveColWidth(columns[i]);
         }
@@ -638,7 +847,15 @@ export function DataGrid<T extends object = Record<string, any>>({
         vp.scrollLeft = Math.max(0, colEnd - (vp.clientWidth - pinnedRightTotal));
       }
     },
-    [columns, hasCheckCol, hasPinnedLeft, getEffectiveColWidth],
+    [
+      columns,
+      hasCheckCol,
+      hasPinnedLeft,
+      rowNumbers,
+      rowNumWidth,
+      leadingGutterWidth,
+      getEffectiveColWidth,
+    ],
   );
 
   useImperativeHandle(
@@ -703,10 +920,47 @@ export function DataGrid<T extends object = Record<string, any>>({
     [onColumnResize],
   );
 
+  const handleAutoFitColumn = useCallback(
+    (col: DataGridColumn<T>) => {
+      const minW = Math.max(24, col.minWidth ?? 56);
+      const maxW = col.maxWidth != null && col.maxWidth >= minW ? col.maxWidth : Infinity;
+      let widest = minW;
+
+      const headEl = headCellElsRef.current.get(col.key);
+      if (headEl) {
+        const padH = readHorizontalPadding(headEl);
+        const labelEl =
+          headEl.querySelector<HTMLElement>(
+            '.j-data-grid__sort-label, .j-data-grid__cell-text',
+          ) ?? headEl;
+        const labelW = measureNaturalInlineWidth(labelEl);
+        const sortExtra = col.sortable ? 20 : 0;
+        widest = Math.max(widest, labelW + padH + sortExtra + 12);
+      }
+
+      const vp = viewportRef.current;
+      if (vp) {
+        const cells = vp.querySelectorAll<HTMLElement>('.j-data-grid__cell');
+        cells.forEach((cell) => {
+          if (cell.dataset.colKey !== col.key) return;
+          const padH = readHorizontalPadding(cell);
+          const inner = (cell.firstElementChild as HTMLElement | null) ?? cell;
+          const innerW = measureNaturalInlineWidth(inner);
+          widest = Math.max(widest, innerW + padH + 10);
+        });
+      }
+
+      const fitted = Math.round(Math.min(maxW, Math.max(minW, Math.ceil(widest))));
+      handleResizeColumn(col.key, fitted);
+    },
+    [handleResizeColumn],
+  );
+
   const pinnedOffsets = useMemo(() => {
     const leftMap: Record<string, number> = {};
     const rightMap: Record<string, number> = {};
-    let leftAcc = hasCheckCol && hasPinnedLeft ? 36 : 0;
+    let leftAcc =
+      (hasCheckCol && (hasPinnedLeft || rowNumbers) ? 36 : 0) + rowNumWidth;
     for (const col of columns) {
       if (col.pinned === 'left') {
         leftMap[col.key] = leftAcc;
@@ -722,7 +976,7 @@ export function DataGrid<T extends object = Record<string, any>>({
       }
     }
     return { leftMap, rightMap };
-  }, [columns, columnWidths, hasCheckCol, hasPinnedLeft]);
+  }, [columns, columnWidths, hasCheckCol, hasPinnedLeft, rowNumbers, rowNumWidth]);
 
   const colStyles = useMemo(() => {
     const map: Record<string, CSSProperties> = {};
@@ -767,8 +1021,73 @@ export function DataGrid<T extends object = Record<string, any>>({
     return map;
   }, [activeSorts]);
 
+  const handleCellPointerDown = (
+    rIdx: number,
+    cIdx: number,
+    ev: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (ev.button !== 0 || !cellSelection) return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea')) return;
+
+    setFocusedCell({ row: rIdx, col: cIdx });
+    setGridHasFocus(true);
+    viewportRef.current?.focus({ preventScroll: true });
+
+    if (ev.shiftKey && rangeStart) {
+      setRangeEnd({ row: rIdx, col: cIdx });
+    } else {
+      setRangeStart({ row: rIdx, col: cIdx });
+      setRangeEnd({ row: rIdx, col: cIdx });
+    }
+
+    stopDragListenersRef.current?.();
+    isDraggingRangeRef.current = true;
+    const endDrag = () => {
+      isDraggingRangeRef.current = false;
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      stopDragListenersRef.current = null;
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+      stopDragListenersRef.current = endDrag;
+    }
+  };
+
+  const handleCellPointerEnter = (rIdx: number, cIdx: number) => {
+    if (!isDraggingRangeRef.current || !cellSelection) return;
+    setRangeEnd({ row: rIdx, col: cIdx });
+    setFocusedCell({ row: rIdx, col: cIdx });
+  };
+
+  const handleRowNumberClick = (rIdx: number, ev: ReactMouseEvent<HTMLDivElement>) => {
+    ev.stopPropagation();
+    setFocusedCell({ row: rIdx, col: 0 });
+    setGridHasFocus(true);
+    viewportRef.current?.focus({ preventScroll: true });
+    if (cellSelection && columns.length > 0) {
+      const startRow = ev.shiftKey && rangeStart ? rangeStart.row : rIdx;
+      setRangeStart({ row: startRow, col: 0 });
+      setRangeEnd({ row: rIdx, col: columns.length - 1 });
+    }
+  };
+
   const handleViewportKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     setGridHasFocus(true);
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (event.key === 'c' || event.key === 'C') &&
+      !isEditableInputTarget(event.target)
+    ) {
+      event.preventDefault();
+      performCopy('\t', false);
+      return;
+    }
+
     const vp = viewportRef.current;
     const pageRows = vp
       ? Math.max(1, Math.floor(vp.clientHeight / Math.max(1, effectiveRowHeight)) - 1)
@@ -782,8 +1101,23 @@ export function DataGrid<T extends object = Record<string, any>>({
       pageSize: pageRows,
       selectable,
       onNavigate: ({ rowIndex, colIndex, extendSelection }) => {
+        const prevRow = focusedCell.row;
         const prevCol = focusedCell.col;
         setFocusedCell({ row: rowIndex, col: colIndex });
+        if (cellSelection) {
+          if (rowIndex < 0) {
+            setRangeStart(null);
+            setRangeEnd(null);
+          } else if (event.shiftKey) {
+            setRangeStart((prev) =>
+              prev ?? { row: Math.max(0, prevRow), col: Math.max(0, prevCol) },
+            );
+            setRangeEnd({ row: rowIndex, col: colIndex });
+          } else {
+            setRangeStart({ row: rowIndex, col: colIndex });
+            setRangeEnd({ row: rowIndex, col: colIndex });
+          }
+        }
         if (rowIndex >= 0) {
           scrollToRow(rowIndex, 'auto');
         }
@@ -797,7 +1131,15 @@ export function DataGrid<T extends object = Record<string, any>>({
       onToggleSelect: (rowIndex, extendSelection) => {
         selectRowAt(rowIndex, extendSelection, true);
       },
-      onSelectAll: selectionMode === 'multiple' ? selectAll : undefined,
+      onSelectAll:
+        selectionMode === 'multiple'
+          ? selectAll
+          : cellSelection && processedRows.length > 0 && columns.length > 0
+            ? () => {
+                setRangeStart({ row: 0, col: 0 });
+                setRangeEnd({ row: processedRows.length - 1, col: columns.length - 1 });
+              }
+            : undefined,
       onActivate: (rowIndex) => {
         const row = processedRows[rowIndex];
         if (row !== undefined) onRowActivate?.(row, rowIndex);
@@ -839,7 +1181,7 @@ export function DataGrid<T extends object = Record<string, any>>({
   const renderedIndices = virtualized ? slice.visibleIndices : nonVirtualIndices;
 
   const totalBodyHeight = processedRows.length * effectiveRowHeight;
-  const totalColCount = columns.length + (hasCheckCol ? 1 : 0);
+  const totalColCount = columns.length + leadingGutterCols;
 
   const activeDescendantId =
     !gridHasFocus || columns.length === 0
@@ -885,6 +1227,7 @@ export function DataGrid<T extends object = Record<string, any>>({
       data-density-mode={isDense ? 'dense' : undefined}
       data-striped={striped ? '' : undefined}
       data-bordered={bordered ? '' : undefined}
+      data-cell-selection={cellSelection ? '' : undefined}
       data-virtualized={virtualized ? undefined : 'false'}
       aria-busy={loading ? 'true' : undefined}
       style={mergedStyle}
@@ -955,7 +1298,7 @@ export function DataGrid<T extends object = Record<string, any>>({
               role="columnheader"
               className="j-data-grid__head-cell j-data-grid__check"
               aria-colindex={1}
-              data-pinned={hasPinnedLeft ? 'left' : undefined}
+              data-pinned={hasPinnedLeft || rowNumbers ? 'left' : undefined}
             >
               {selectionMode === 'multiple' && (
                 <input
@@ -971,13 +1314,25 @@ export function DataGrid<T extends object = Record<string, any>>({
             </div>
           )}
 
+          {rowNumbers && (
+            <div
+              role="columnheader"
+              className="j-data-grid__head-cell j-data-grid__row-num"
+              aria-colindex={hasCheckCol ? 2 : 1}
+              data-pinned="left"
+              style={rowNumStyle}
+            >
+              #
+            </div>
+          )}
+
           {columns.map((col, cIdx) => (
             <HeaderCell
               key={col.key}
               id={`${gridId}-h-${cIdx}`}
               col={col}
               cIdx={cIdx}
-              ariaColIndex={cIdx + (hasCheckCol ? 2 : 1)}
+              ariaColIndex={cIdx + leadingGutterCols + 1}
               isFocused={focusedCell.row === -1 && focusedCell.col === cIdx}
               sortInfo={sortLookup.get(col.key)}
               multiSortActive={activeSorts.length > 1}
@@ -987,6 +1342,7 @@ export function DataGrid<T extends object = Record<string, any>>({
               onCellClick={handleHeaderCellClick}
               onSortClick={handleSortClick}
               onResize={handleResizeColumn}
+              onAutoFit={handleAutoFitColumn}
             >
               {renderHeader ? renderHeader(col) : col.label}
             </HeaderCell>
@@ -1010,6 +1366,7 @@ export function DataGrid<T extends object = Record<string, any>>({
                 const row = processedRows[rIdx];
                 const rKey = processedKeys[rIdx];
                 const isSelected = hasCheckCol && selectedSet.has(rKey);
+                const resolvedRowTone = rowTone ? rowTone(row, rIdx) : undefined;
 
                 return (
                   <div
@@ -1021,11 +1378,47 @@ export function DataGrid<T extends object = Record<string, any>>({
                     data-selected={isSelected ? '' : undefined}
                     data-odd={rIdx % 2 === 1 ? '' : undefined}
                     data-even={rIdx % 2 === 0 ? '' : undefined}
+                    data-tone={resolvedRowTone}
                     data-row-index={rIdx}
                     onDoubleClick={() => onRowActivate?.(row, rIdx)}
                     onContextMenu={(ev) => {
-                      setFocusedCell((prev) => ({ ...prev, row: rIdx }));
+                      const target = ev.target as HTMLElement | null;
+                      const cellEl = target?.closest?.(
+                        '.j-data-grid__cell[data-col-index]',
+                      ) as HTMLElement | null;
+                      if (cellEl) {
+                        const cIdx = Number(cellEl.dataset.colIndex);
+                        if (Number.isInteger(cIdx) && cIdx >= 0) {
+                          setFocusedCell({ row: rIdx, col: cIdx });
+                          if (cellSelection && !isCellInRange(rIdx, cIdx)) {
+                            setRangeStart({ row: rIdx, col: cIdx });
+                            setRangeEnd({ row: rIdx, col: cIdx });
+                          }
+                        } else {
+                          setFocusedCell((prev) => ({ ...prev, row: rIdx }));
+                        }
+                      } else {
+                        setFocusedCell((prev) => ({ ...prev, row: rIdx }));
+                      }
                       onRowContextMenu?.(row, rIdx, ev);
+                      if (copyMenu && !ev.defaultPrevented && copyMenuCtrlRef.current) {
+                        ev.preventDefault();
+                        const anchor = cellEl ?? ev.currentTarget ?? viewportRef.current;
+                        const isKbd = ev.clientX === 0 && ev.clientY === 0;
+                        if (isKbd && anchor) {
+                          copyMenuCtrlRef.current.openFor(anchor, {
+                            keyboard: true,
+                            align: 'bottom-start',
+                            returnFocusTo: viewportRef.current ?? undefined,
+                          });
+                        } else {
+                          copyMenuCtrlRef.current.openAt(ev.clientX, ev.clientY, {
+                            keyboard: false,
+                            anchor: anchor ?? undefined,
+                            returnFocusTo: viewportRef.current ?? undefined,
+                          });
+                        }
+                      }
                     }}
                   >
                     {hasCheckCol && (
@@ -1033,7 +1426,7 @@ export function DataGrid<T extends object = Record<string, any>>({
                         role="gridcell"
                         className="j-data-grid__cell j-data-grid__check"
                         aria-colindex={1}
-                        data-pinned={hasPinnedLeft ? 'left' : undefined}
+                        data-pinned={hasPinnedLeft || rowNumbers ? 'left' : undefined}
                         onClick={(ev) => {
                           ev.stopPropagation();
                           setFocusedCell((prev) => ({ ...prev, row: rIdx }));
@@ -1057,15 +1450,40 @@ export function DataGrid<T extends object = Record<string, any>>({
                       </div>
                     )}
 
+                    {rowNumbers && (
+                      <div
+                        role="gridcell"
+                        className="j-data-grid__cell j-data-grid__row-num"
+                        aria-colindex={hasCheckCol ? 2 : 1}
+                        data-pinned="left"
+                        style={rowNumStyle}
+                        onClick={(ev) => handleRowNumberClick(rIdx, ev)}
+                      >
+                        {rIdx + 1}
+                      </div>
+                    )}
+
                     {columns.map((col, cIdx) => {
                       const rawValue = (row as Record<string, unknown>)[col.key];
+                      const isNullCell = rawValue === null && !col.format;
                       const formatted = col.format
                         ? col.format(rawValue, row, rIdx)
                         : rawValue == null
                           ? ''
                           : String(rawValue);
+                      const resolvedColTone =
+                        typeof col.tone === 'function'
+                          ? col.tone(rawValue, row, rIdx)
+                          : col.tone;
+                      const resolvedHref =
+                        !isNullCell && col.href
+                          ? (typeof col.href === 'function'
+                              ? col.href(rawValue, row, rIdx)
+                              : col.href) || undefined
+                          : undefined;
                       const isCellFocused =
                         gridHasFocus && focusedCell.row === rIdx && focusedCell.col === cIdx;
+                      const inRange = isCellInRange(rIdx, cIdx);
 
                       let cellBody: ReactNode;
                       if (col.render) {
@@ -1077,6 +1495,14 @@ export function DataGrid<T extends object = Record<string, any>>({
                           column: col,
                           rowIndex: rIdx,
                         });
+                      } else if (isNullCell) {
+                        cellBody = <span className="j-data-grid__null">null</span>;
+                      } else if (resolvedHref) {
+                        cellBody = (
+                          <a className="j-data-grid__link" href={resolvedHref}>
+                            {formatted}
+                          </a>
+                        );
                       } else {
                         cellBody = <span className="j-data-grid__cell-text">{formatted}</span>;
                       }
@@ -1087,12 +1513,18 @@ export function DataGrid<T extends object = Record<string, any>>({
                           key={col.key}
                           role="gridcell"
                           className="j-data-grid__cell"
-                          aria-colindex={cIdx + (hasCheckCol ? 2 : 1)}
+                          aria-colindex={cIdx + leadingGutterCols + 1}
+                          data-col-key={col.key}
+                          data-col-index={cIdx}
                           data-align={col.align}
                           data-pinned={col.pinned}
                           data-mono={col.mono ? '' : undefined}
+                          data-tone={resolvedColTone}
+                          data-in-range={inRange ? '' : undefined}
                           data-focused={isCellFocused ? '' : undefined}
                           style={colStyles[col.key]}
+                          onPointerDown={(ev) => handleCellPointerDown(rIdx, cIdx, ev)}
+                          onPointerEnter={() => handleCellPointerEnter(rIdx, cIdx)}
                           onClick={(ev) => {
                             setFocusedCell({ row: rIdx, col: cIdx });
                             const target = ev.target as HTMLElement | null;
@@ -1101,6 +1533,14 @@ export function DataGrid<T extends object = Record<string, any>>({
                             );
                             if (!interactive) {
                               viewportRef.current?.focus({ preventScroll: true });
+                              if (cellSelection) {
+                                if (ev.shiftKey && rangeStart) {
+                                  setRangeEnd({ row: rIdx, col: cIdx });
+                                } else if (!isDraggingRangeRef.current) {
+                                  setRangeStart({ row: rIdx, col: cIdx });
+                                  setRangeEnd({ row: rIdx, col: cIdx });
+                                }
+                              }
                               if (selectionMode === 'single') {
                                 selectRowAt(rIdx, false, ev.metaKey || ev.ctrlKey);
                               } else if (
@@ -1125,6 +1565,41 @@ export function DataGrid<T extends object = Record<string, any>>({
           </div>
         )}
       </div>
+
+      {copyMenu && (
+        <div
+          id={`${gridId}-copy-menu`}
+          ref={copyMenuRef}
+          className="j-menu j-data-grid__copy-menu"
+          popover="auto"
+          role="menu"
+        >
+          <button
+            type="button"
+            className="j-menu__item j-data-grid__copy-item"
+            role="menuitem"
+            onClick={() => handleCopyMenuAction('\t', false)}
+          >
+            <span>Copy</span>
+          </button>
+          <button
+            type="button"
+            className="j-menu__item j-data-grid__copy-item"
+            role="menuitem"
+            onClick={() => handleCopyMenuAction('\t', true)}
+          >
+            <span>Copy with headers</span>
+          </button>
+          <button
+            type="button"
+            className="j-menu__item j-data-grid__copy-item"
+            role="menuitem"
+            onClick={() => handleCopyMenuAction(',', true)}
+          >
+            <span>Copy as CSV</span>
+          </button>
+        </div>
+      )}
 
       {(showFooter || footer != null) && (
         <div className="j-data-grid__footer">

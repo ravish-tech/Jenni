@@ -16,6 +16,9 @@ declare module 'jenni-core/behaviors/virtual-list.js' {
     itemHeight?: number | ((index: number) => number);
     estimateHeight?: number | (() => number);
     overscan?: number;
+    followOutput?: boolean | 'smooth';
+    stickToBottom?: boolean;
+    followThreshold?: number;
     onChange?: (state: VirtualizerState) => void;
   }
 
@@ -28,6 +31,8 @@ declare module 'jenni-core/behaviors/virtual-list.js' {
       behavior?: ScrollBehavior,
     ) => void;
     scrollToOffset: (offset: number, behavior?: ScrollBehavior) => void;
+    scrollToBottom: (behavior?: ScrollBehavior) => void;
+    isAtBottom: () => boolean;
     getTotalHeight: () => number;
     getState: () => VirtualizerState;
     refresh: (clearCache?: boolean) => void;
@@ -63,6 +68,20 @@ declare module 'jenni-core/behaviors/data-grid.js' {
     getWidth?: () => number;
     onResize?: (width: number) => void;
     onResizeEnd?: (width: number) => void;
+    onAutoFit?: () => void;
+  }
+
+  export interface GridDelimitedRange {
+    startRow: number;
+    endRow: number;
+    startCol: number;
+    endCol: number;
+  }
+
+  export interface GridDelimitedOptions {
+    delimiter?: string;
+    includeHeaders?: boolean;
+    range?: GridDelimitedRange;
   }
 
   export type GridKeyActionType =
@@ -126,4 +145,14 @@ declare module 'jenni-core/behaviors/data-grid.js' {
     e: KeyboardEvent,
     state: GridKeyState,
   ): GridKeyResult | null;
+
+  export function formatGridDelimited<T = any>(
+    rows: ReadonlyArray<T>,
+    columns: ReadonlyArray<{
+      key: string;
+      label?: string;
+      format?: (value: any, row: T, rowIndex: number) => string;
+    }>,
+    options?: GridDelimitedOptions,
+  ): string;
 }

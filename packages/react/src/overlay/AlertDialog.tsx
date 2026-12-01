@@ -5,7 +5,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   type ComponentProps,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -13,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { lightDismiss } from 'jenni-core/behaviors/dialog.js';
+import { useTeleportPortal } from '../composables/JenniProvider';
 import { cx, flag, mergeRefs, useControllable } from './types';
 
 export type AlertDialogTone = 'danger' | 'warning' | 'accent' | 'info';
@@ -157,29 +157,16 @@ export function AlertDialog({
   loadingRef.current = Boolean(loading);
 
   const [isOpen, setOpen] = useControllable(open, defaultOpen ?? false, onOpenChange);
-  const [mounted, setMounted] = useState(false);
+  const { shouldPortal, portalTarget, mounted } = useTeleportPortal(teleport, 'body', portal);
 
   const preferSafeCancelFocus = tone === 'danger' || tone === 'warning';
 
   useEffect(() => {
     mountedRef.current = true;
-    setMounted(true);
     return () => {
       mountedRef.current = false;
     };
   }, []);
-
-  const effectiveTeleport = teleport ?? portal ?? true;
-  const portalTarget =
-    effectiveTeleport !== false && mounted && typeof document !== 'undefined'
-      ? typeof effectiveTeleport === 'string'
-        ? document.querySelector(effectiveTeleport) ?? document.body
-        : typeof HTMLElement !== 'undefined' && effectiveTeleport instanceof HTMLElement
-          ? effectiveTeleport
-          : typeof HTMLElement !== 'undefined' && portal instanceof HTMLElement
-            ? portal
-            : document.body
-      : null;
 
   const focusInitial = useCallback(() => {
     const dlg = dialogRef.current;
@@ -217,7 +204,7 @@ export function AlertDialog({
     const el = dialogRef.current;
     if (!el || !closeOnBackdrop || loading) return;
     return lightDismiss(el);
-  }, [closeOnBackdrop, loading, mounted, portalTarget, effectiveTeleport, portal]);
+  }, [closeOnBackdrop, loading, mounted, portalTarget, shouldPortal]);
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -228,7 +215,7 @@ export function AlertDialog({
     } else if (!isOpen && el.open) {
       el.close();
     }
-  }, [isOpen, open, mounted, portalTarget, effectiveTeleport, portal, focusInitial]);
+  }, [isOpen, open, mounted, portalTarget, shouldPortal, focusInitial]);
 
   useEffect(() => {
     return () => {
@@ -292,7 +279,7 @@ export function AlertDialog({
           })
         : trigger;
 
-  if (effectiveTeleport !== false && (!mounted || !portalTarget)) {
+  if (shouldPortal && (!mounted || !portalTarget)) {
     return <>{renderedTrigger}</>;
   }
 
@@ -367,7 +354,7 @@ export function AlertDialog({
   return (
     <>
       {renderedTrigger}
-      {effectiveTeleport === false ? dialogNode : createPortal(dialogNode, portalTarget!)}
+      {!shouldPortal ? dialogNode : createPortal(dialogNode, portalTarget!)}
     </>
   );
 }

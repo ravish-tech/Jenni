@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // JTab — individual tab button inside JTabList.
 import { computed, inject, onMounted, ref, watch } from 'vue';
+import JIcon from '../display/JIcon.vue';
 import { TabsKey } from './types';
 
 const props = defineProps<{
   value: string | number;
+  /** Leading icon name resolved via JIcon / icon registry. */
+  icon?: string;
   disabled?: boolean;
 }>();
 
@@ -46,6 +49,7 @@ function onClick() {
     :data-value="String(value)"
     @click="onClick"
   >
+    <JIcon v-if="icon" :name="icon" />
     <slot />
   </button>
 </template>

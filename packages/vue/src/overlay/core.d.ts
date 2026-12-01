@@ -246,13 +246,24 @@ declare module 'jenni-core/behaviors/context-menu.js' {
   }
   export interface ContextMenuOpenAtOptions {
     keyboard?: boolean;
+    focusFirst?: boolean;
+    context?: any;
     anchor?: HTMLElement | null;
     returnFocusTo?: HTMLElement | null;
   }
   export interface ContextMenuOpenForOptions {
     keyboard?: boolean;
+    focusFirst?: boolean;
+    context?: any;
     align?: 'point' | 'bottom-start';
     returnFocusTo?: HTMLElement | null;
+  }
+  export interface ContextMenuOpenDetail {
+    x: number;
+    y: number;
+    focusFirst: boolean;
+    context: any;
+    anchor: HTMLElement | null;
   }
   export interface ContextMenuEventLike {
     nativeEvent?: Event;
@@ -337,11 +348,18 @@ declare module 'jenni-core/behaviors/command-palette.js' {
 declare module 'jenni-core/behaviors/theme.js' {
   export interface ChartPalette {
     series: [string, string, string, string, string, string, string, string];
+    sequential: [string, string, string, string, string];
+    diverging: [string, string, string, string, string];
     grid: string;
     axis: string;
     crosshair: string;
     tooltipBg: string;
     tooltipBorder: string;
+  }
+  export interface GetTokenOptions {
+    mode?: 'light' | 'dark';
+    format?: 'hex' | 'rgb';
+    root?: HTMLElement;
   }
   export interface SyntaxTheme {
     isDark: boolean;
@@ -420,6 +438,7 @@ declare module 'jenni-core/behaviors/theme.js' {
     root?: HTMLElement;
     immediate?: boolean;
   }
+  export function getToken(name: string, options?: GetTokenOptions): string;
   export function resolveCssColor(cssValueOrVarName: string, root?: HTMLElement): string;
   export function getChartPalette(root?: HTMLElement): ChartPalette;
   export function getSyntaxTheme(root?: HTMLElement): SyntaxTheme;

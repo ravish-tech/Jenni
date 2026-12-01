@@ -29,6 +29,22 @@
  * @property {() => number} [getWidth]
  * @property {(width: number) => void} [onResize]
  * @property {(width: number) => void} [onResizeEnd]
+ * @property {() => void} [onAutoFit]
+ */
+
+/**
+ * @typedef {Object} GridDelimitedRange
+ * @property {number} startRow
+ * @property {number} endRow
+ * @property {number} startCol
+ * @property {number} endCol
+ */
+
+/**
+ * @typedef {Object} GridDelimitedOptions
+ * @property {string} [delimiter='\t']
+ * @property {boolean} [includeHeaders=false]
+ * @property {GridDelimitedRange} [range]
  */
 
 /**
@@ -356,11 +372,23 @@ export function attachColumnResize(headCell, options = {}) {
     handle.addEventListener('pointercancel', finishDrag);
   };
 
+  /** @param {MouseEvent} ev */
+  const onDblClick = (ev) => {
+    if (!options.onAutoFit) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation?.();
+    moved = false;
+    options.onAutoFit();
+  };
+
   handle.addEventListener('pointerdown', onPointerDown);
+  handle.addEventListener('dblclick', onDblClick);
   cell.addEventListener('click', suppressSortClick, true);
 
   return () => {
     handle.removeEventListener('pointerdown', onPointerDown);
+    handle.removeEventListener('dblclick', onDblClick);
     handle.removeEventListener('pointermove', onPointerMove);
     handle.removeEventListener('pointerup', finishDrag);
     handle.removeEventListener('pointercancel', finishDrag);
@@ -541,4 +569,89 @@ export function handleGridKeydown(e, state) {
   }
 
   return null;
+}
+
+/**
+ * Quote a cell string for TSV / CSV / custom-delimited clipboard or file export.
+ *
+ * @param {unknown} value
+ * @param {string} delimiter
+ * @returns {string}
+ */
+function escapeDelimitedCell(value, delimiter) {
+  const str = value == null ? '' : String(value);
+  if (!str) return '';
+  const needsQuote =
+    str.includes(delimiter) ||
+    str.includes('"') ||
+    str.includes('\n') ||
+    str.includes('\r') ||
+    (delimiter !== '\t' && str.includes('\t'));
+  if (!needsQuote) return str;
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Format grid rows and columns (or a rectangular cell range) as TSV / CSV text.
+ *
+ * @template [T=Record<string, any>]
+ * @param {ReadonlyArray<T>} rows
+ * @param {ReadonlyArray<{ key: string; label?: string; format?: (value: any, row: T, rowIndex: number) => string }>} columns
+ * @param {GridDelimitedOptions} [options={}]
+ * @returns {string}
+ */
+export function formatGridDelimited(rows, columns, options = {}) {
+  if (!Array.isArray(columns) || columns.length === 0) return '';
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const delimiter = options.delimiter ?? '\t';
+  const includeHeaders = Boolean(options.includeHeaders);
+  const range = options.range;
+
+  const startCol = range
+    ? Math.max(0, Math.min(range.startCol, range.endCol))
+    : 0;
+  const endCol = range
+    ? Math.min(columns.length - 1, Math.max(range.startCol, range.endCol))
+    : columns.length - 1;
+  if (endCol < startCol) return '';
+
+  const slicedCols = columns.slice(startCol, endCol + 1);
+  /** @type {string[]} */
+  const lines = [];
+
+  if (includeHeaders) {
+    lines.push(
+      slicedCols
+        .map((col) => escapeDelimitedCell(col.label ?? col.key, delimiter))
+        .join(delimiter),
+    );
+  }
+
+  if (safeRows.length === 0) {
+    return lines.join('\n');
+  }
+
+  const startRow = range
+    ? Math.max(0, Math.min(range.startRow, range.endRow))
+    : 0;
+  const endRow = range
+    ? Math.min(safeRows.length - 1, Math.max(range.startRow, range.endRow))
+    : safeRows.length - 1;
+
+  for (let rIdx = startRow; rIdx <= endRow; rIdx += 1) {
+    const row = safeRows[rIdx];
+    const rec = row != null && typeof row === 'object' ? /** @type {Record<string, unknown>} */ (row) : {};
+    const cells = slicedCols.map((col) => {
+      const raw = rec[col.key];
+      const formatted = col.format
+        ? col.format(raw, row, rIdx)
+        : raw == null
+          ? ''
+          : String(raw);
+      return escapeDelimitedCell(formatted, delimiter);
+    });
+    lines.push(cells.join(delimiter));
+  }
+
+  return lines.join('\n');
 }

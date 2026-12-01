@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type Ref,
@@ -71,6 +72,7 @@ export interface DocTabsProps extends Omit<ComponentProps<'div'>, 'children' | '
   addable?: boolean;
   reorderable?: boolean;
   middleClickClose?: boolean;
+  shortcuts?: boolean;
   showOverflowMenu?: boolean;
   /** Suppress the automatic trailing dirty dot and `×` close button when rendering custom `renderTab` content. */
   hideTabTail?: boolean;
@@ -102,6 +104,7 @@ export function DocTabs({
   addable = false,
   reorderable = false,
   middleClickClose = true,
+  shortcuts = false,
   showOverflowMenu = true,
   hideTabTail = false,
   'aria-label': ariaLabel = 'Open documents',
@@ -114,6 +117,7 @@ export function DocTabs({
   empty,
   handleRef,
   className,
+  onKeyDown,
   ref,
   ...rest
 }: DocTabsProps) {
@@ -310,6 +314,77 @@ export function DocTabs({
     setTimeout(() => ctrlRef.current?.scrollActiveIntoView(), 0);
   };
 
+  const handleShortcutEvent = useCallback(
+    (event: KeyboardEvent): boolean => {
+      if (event.defaultPrevented) return false;
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === 'Tab') {
+        const enabled = tabs.filter((t) => !t.disabled);
+        if (enabled.length === 0) return false;
+        event.preventDefault();
+        const curIdx = enabled.findIndex((t) => t.id === activeId);
+        const delta = event.shiftKey ? -1 : 1;
+        const nextIdx =
+          curIdx < 0
+            ? delta > 0
+              ? 0
+              : enabled.length - 1
+            : (curIdx + delta + enabled.length) % enabled.length;
+        const nextTab = enabled[nextIdx];
+        if (nextTab) selectTabById(nextTab.id);
+        return true;
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        (event.key === 'w' || event.key === 'W')
+      ) {
+        const target = event.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+        ) {
+          return false;
+        }
+        const activeTab = tabs.find((t) => t.id === activeId);
+        if (!activeTab || !isTabClosable(activeTab)) return false;
+        event.preventDefault();
+        if (onTabClose || !onTabsChange) {
+          onTabClose?.(activeTab.id, activeTab);
+        } else {
+          closeTab(activeTab);
+        }
+        return true;
+      }
+      return false;
+    },
+    [tabs, activeId, selectTabById, isTabClosable, onTabClose, onTabsChange, closeTab],
+  );
+
+  const shortcutHandlerRef = useRef(handleShortcutEvent);
+  shortcutHandlerRef.current = handleShortcutEvent;
+
+  useEffect(() => {
+    if (!shortcuts || typeof window === 'undefined') return;
+    const onWinKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const root = rootRef.current;
+      if (!root || !root.isConnected) return;
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      const openDialog = activeEl?.closest?.('dialog[open]');
+      if (openDialog && !openDialog.contains(root)) return;
+      shortcutHandlerRef.current(event);
+    };
+    window.addEventListener('keydown', onWinKeyDown);
+    return () => window.removeEventListener('keydown', onWinKeyDown);
+  }, [shortcuts]);
+
+  const handleRootKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    handleShortcutEvent(e.nativeEvent);
+  };
+
   return (
     <div
       {...rest}
@@ -318,6 +393,7 @@ export function DocTabs({
       data-variant={variant === 'workbench' ? undefined : variant}
       data-size={size === 'md' ? undefined : size}
       data-reorderable={flag(reorderable)}
+      onKeyDown={handleRootKeyDown}
     >
       <div
         className="j-doc-tabs__scroller"

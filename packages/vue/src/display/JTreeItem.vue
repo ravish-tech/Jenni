@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from 'vue';
+import JIcon from './JIcon.vue';
 import { TREE_VIEW_KEY, type JTreeItemProps, type JTreeNode } from './types';
 
 defineOptions({ name: 'JTreeItem' });
@@ -46,8 +47,13 @@ const hasBranch = computed(() =>
       (isLazy.value && !hasLoadedEmpty.value),
   ),
 );
+const loadError = computed(() => tree?.getLoadError(itemKey.value));
 const hasRenderedChildren = computed(() =>
-  Boolean((effectiveChildren.value && effectiveChildren.value.length > 0) || hasSlotChildren.value),
+  Boolean(
+    (effectiveChildren.value && effectiveChildren.value.length > 0) ||
+      hasSlotChildren.value ||
+      loadError.value,
+  ),
 );
 const isLoading = computed(() =>
   Boolean(props.node?.loading || props.loading || tree?.isLoading(itemKey.value)),
@@ -148,6 +154,26 @@ function onRowClick() {
     localSelected.value = !localSelected.value;
   }
 }
+
+function onRowDblClick(event: MouseEvent) {
+  if (itemDisabled.value) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('.j-tree__toggle, .j-tree__retry')) return;
+  tree?.activate(itemKey.value, effectiveNode.value);
+}
+
+function onRowContextMenu(event: MouseEvent) {
+  if (itemDisabled.value) return;
+  tree?.setFocused(itemKey.value);
+  tree?.contextMenu(itemKey.value, event, effectiveNode.value);
+}
+
+function retryLoad(event: MouseEvent) {
+  event.stopPropagation();
+  if (tree) {
+    void tree.retryLoad(itemKey.value, effectiveNode.value);
+  }
+}
 </script>
 
 <template>
@@ -165,6 +191,8 @@ function onRowClick() {
       :aria-disabled="itemDisabled ? 'true' : undefined"
       :tabindex="tabIndex"
       @click="onRowClick"
+      @dblclick="onRowDblClick"
+      @contextmenu="onRowContextMenu"
       @focus="!itemDisabled && tree?.setFocused(itemKey)"
     >
       <button
@@ -197,7 +225,7 @@ function onRowClick() {
             <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.88a1.5 1.5 0 0 1 1.06.44l.94.94a1 1 0 0 0 .7.29h3.42A1.5 1.5 0 0 1 14 6.17v5.33A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5v-7Z" />
           </svg>
           <svg
-            v-else
+            v-else-if="resolvedIcon === 'file'"
             viewBox="0 0 16 16"
             fill="none"
             stroke="currentColor"
@@ -208,6 +236,7 @@ function onRowClick() {
             <path d="M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6L9.5 2Z" />
             <path d="M9 2v4h4" />
           </svg>
+          <JIcon v-else :name="resolvedIcon" />
         </slot>
       </span>
 
@@ -222,7 +251,19 @@ function onRowClick() {
 
     <div v-if="hasRenderedChildren" class="j-tree__branch" role="none">
       <ul :id="groupId" class="j-tree__group" role="group">
-        <template v-if="effectiveChildren && effectiveChildren.length">
+        <li
+          v-if="loadError"
+          class="j-tree__error"
+          role="treeitem"
+          tabindex="-1"
+          :data-error-for="itemKey"
+        >
+          <span class="j-tree__error-text">{{ loadError }}</span>
+          <button type="button" class="j-tree__retry" @click="retryLoad">
+            Retry
+          </button>
+        </li>
+        <template v-else-if="effectiveChildren && effectiveChildren.length">
           <JTreeItem v-for="child in effectiveChildren" :key="child.id" :node="child" />
         </template>
         <slot v-else name="children">

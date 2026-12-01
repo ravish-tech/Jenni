@@ -15,6 +15,7 @@ import {
   createCommandPalette,
   type CommandPaletteController,
 } from 'jenni-core/behaviors/command-palette.js';
+import { resolveTeleportTarget, useJenniConfig } from '../composables/useJenni';
 import type { CommandGroup, CommandItem, JCommandPaletteProps } from './types';
 
 defineOptions({ inheritAttrs: false });
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<JCommandPaletteProps>(), {
   showFooter: true,
   showEsc: true,
   ariaLabel: 'Command palette',
+  teleport: undefined,
 });
 
 const open = defineModel<boolean>('open', { default: false });
@@ -41,8 +43,15 @@ const emit = defineEmits<{
 }>();
 
 const slots = useSlots();
+const jenniConfig = useJenniConfig();
 const baseId = useId();
 const listboxId = `${baseId}-list`;
+
+const teleportTarget = computed(() =>
+  resolveTeleportTarget(props.teleport, 'body', jenniConfig),
+);
+const teleportTo = computed(() => teleportTarget.value || 'body');
+const teleportDisabled = computed(() => Boolean(props.inline) || !teleportTarget.value);
 
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const inlineRef = ref<HTMLElement | null>(null);
@@ -206,13 +215,20 @@ function showModal() {
     inputRef.value?.focus();
     return;
   }
-  const dlg = dialogRef.value;
-  if (dlg && !dlg.open) {
-    dlg.showModal();
-  }
   open.value = true;
   syncActiveHighlight(true);
-  nextTick(() => inputRef.value?.focus());
+  const dlg = dialogRef.value;
+  if (dlg) {
+    if (!dlg.open) dlg.showModal();
+    nextTick(() => inputRef.value?.focus());
+  } else {
+    nextTick(() => {
+      if (open.value && dialogRef.value && !dialogRef.value.open) {
+        dialogRef.value.showModal();
+      }
+      inputRef.value?.focus();
+    });
+  }
 }
 
 function closeModal() {
@@ -411,8 +427,13 @@ watch(open, (val) => {
 });
 
 watch(
-  () => [props.dismissible, props.shortcut, props.inline, isSlotMode.value],
-  () => bindModalBehaviors(),
+  () => [props.dismissible, props.shortcut, props.inline, isSlotMode.value, dialogRef.value],
+  () => {
+    bindModalBehaviors();
+    if (!props.inline && open.value && dialogRef.value && !dialogRef.value.open) {
+      dialogRef.value.showModal();
+    }
+  },
   { flush: 'post' },
 );
 
@@ -442,12 +463,13 @@ defineExpose({
 <template>
   <slot name="trigger" :open="showModal" :toggle="toggleModal" />
 
-  <component
-    :is="inline ? 'div' : 'dialog'"
-    :ref="(el: unknown) => {
-      if (inline) inlineRef = el as HTMLElement | null;
-      else dialogRef = el as HTMLDialogElement | null;
-    }"
+  <Teleport :to="teleportTo" :disabled="teleportDisabled">
+    <component
+      :is="inline ? 'div' : 'dialog'"
+      :ref="(el: unknown) => {
+        if (inline) inlineRef = el as HTMLElement | null;
+        else dialogRef = el as HTMLDialogElement | null;
+      }"
     class="j-command-palette"
     :data-inline="inline ? '' : undefined"
     :role="inline ? 'region' : undefined"
@@ -644,5 +666,6 @@ defineExpose({
         </div>
       </slot>
     </footer>
-  </component>
+    </component>
+  </Teleport>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, useAttrs, useSlots } from 'vue';
-import { sizeAttr, splitAttrs, useFieldAttrs, type Size, type Tone } from './types';
+import { computed, inject, useAttrs, useSlots, type HTMLAttributes, type StyleValue } from 'vue';
+import { FieldKey, sizeAttr, type Size, type Tone } from './types';
 
 defineOptions({ inheritAttrs: false });
 
@@ -17,9 +17,35 @@ defineSlots<{ default?(): unknown; description?(): unknown }>();
 
 const attrs = useAttrs();
 const slots = useSlots();
-const field = useFieldAttrs(() => props.invalid);
-const parts = computed(() => splitAttrs(attrs));
-const hasLabel = computed(() => !!(slots.default || props.label));
+const fieldCtx = inject(FieldKey, null);
+const fieldAttrs = fieldCtx
+  ? computed(() => ({
+      id: fieldCtx.id.value,
+      'aria-describedby': fieldCtx.describedBy.value,
+      'aria-invalid': props.invalid || fieldCtx.invalid.value ? ('true' as const) : undefined,
+      disabled: fieldCtx.disabled.value || undefined,
+      required: fieldCtx.required.value || undefined,
+    }))
+  : null;
+
+function getControlAttrs(stripVisual: boolean): Record<string, unknown> {
+  const hasVisual = stripVisual && (attrs.class !== undefined || attrs.style !== undefined);
+  if (!fieldAttrs && !hasVisual) {
+    if (!props.invalid || attrs['aria-invalid'] !== undefined) return attrs;
+    return { 'aria-invalid': 'true', ...attrs };
+  }
+  const base = hasVisual
+    ? (() => {
+        const { class: _c, style: _s, ...rest } = attrs;
+        return rest;
+      })()
+    : attrs;
+  if (!fieldAttrs) {
+    if (!props.invalid || base['aria-invalid'] !== undefined) return base;
+    return { 'aria-invalid': 'true', ...base };
+  }
+  return { ...fieldAttrs.value, ...base };
+}
 
 function onChange(e: Event) {
   checked.value = (e.target as HTMLInputElement).checked;
@@ -28,7 +54,12 @@ function onChange(e: Event) {
 </script>
 
 <template>
-  <label v-if="hasLabel" class="j-choice" v-bind="parts.root">
+  <label
+    v-if="slots.default || label"
+    class="j-choice"
+    :class="(attrs.class as HTMLAttributes['class'])"
+    :style="(attrs.style as StyleValue)"
+  >
     <input
       type="checkbox"
       class="j-checkbox"
@@ -36,7 +67,7 @@ function onChange(e: Event) {
       :data-tone="tone"
       :checked="checked"
       :indeterminate="indeterminate"
-      v-bind="{ ...field, ...parts.control }"
+      v-bind="getControlAttrs(true)"
       @change="onChange"
     />
     <span class="j-choice__body">
@@ -54,7 +85,7 @@ function onChange(e: Event) {
     :data-tone="tone"
     :checked="checked"
     :indeterminate="indeterminate"
-    v-bind="{ ...field, ...attrs }"
+    v-bind="getControlAttrs(false)"
     @change="onChange"
   />
 </template>

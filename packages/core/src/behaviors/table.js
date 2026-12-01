@@ -52,6 +52,49 @@ function isElementLike(node) {
 }
 
 /**
+ * Return body `<tr>` rows of `table` in DOM order whether they reside inside `<tbody>`
+ * elements (`table.tBodies`) or directly under `<table>` (`table > tr`), excluding
+ * `<thead>` and `<tfoot>` rows and respecting `tbody.hidden` unless `includeHiddenBodies` is set.
+ * @param {HTMLTableElement} table
+ * @param {{ includeHiddenBodies?: boolean }} [options]
+ * @returns {HTMLTableRowElement[]}
+ */
+export function getTableBodyRows(table, options) {
+  if (!table) return [];
+  const includeHiddenBodies = Boolean(options?.includeHiddenBodies);
+  /** @type {HTMLTableRowElement[]} */
+  const rows = [];
+
+  const children = table.children ? [...table.children] : [];
+  if (children.length > 0) {
+    for (const child of children) {
+      const tag = String(child.tagName || '').toUpperCase();
+      if (tag === 'TR') {
+        rows.push(/** @type {HTMLTableRowElement} */ (child));
+      } else if (tag === 'TBODY') {
+        const tbody = /** @type {HTMLTableSectionElement} */ (child);
+        if (!includeHiddenBodies && (tbody.hidden || tbody.hasAttribute?.('hidden'))) continue;
+        const bodyRows = tbody.rows
+          ? [...tbody.rows]
+          : [...(tbody.children || [])].filter(
+              (el) => String(el.tagName || '').toUpperCase() === 'TR',
+            );
+        rows.push(.../** @type {HTMLTableRowElement[]} */ (bodyRows));
+      }
+    }
+    return rows;
+  }
+
+  const bodies = table.tBodies ? [...table.tBodies] : [];
+  for (const tbody of bodies) {
+    if (!includeHiddenBodies && (tbody.hidden || tbody.hasAttribute?.('hidden'))) continue;
+    const bodyRows = tbody.rows ? [...tbody.rows] : [];
+    rows.push(...bodyRows);
+  }
+  return rows;
+}
+
+/**
  * Collect visible (`:not([hidden])`) interactive row focus stops across a `<table class="j-table">`.
  * Includes `.j-table__section-btn` triggers, focusable `tr[tabindex]` rows, and rows with interactive controls.
  * @param {HTMLTableElement} table
@@ -60,32 +103,28 @@ function isElementLike(node) {
 export function getVisibleRovingTargets(table) {
   /** @type {Array<{ row: HTMLTableRowElement, focusEl: HTMLElement }>} */
   const stops = [];
-  const bodies = table.tBodies ? [...table.tBodies] : [];
-  for (const tbody of bodies) {
-    if (tbody.hidden) continue;
-    const rows = [...tbody.rows];
-    for (const row of rows) {
-      if (row.hidden || row.hasAttribute('hidden') || row.hasAttribute('data-empty')) continue;
+  for (const row of getTableBodyRows(table)) {
+    if (row.hidden || row.hasAttribute?.('hidden') || row.hasAttribute?.('data-empty')) continue;
 
-      if (row.classList.contains('j-table__section-row')) {
-        const btn = row.querySelector('.j-table__section-btn:not(:disabled)');
-        if (isElementLike(btn) && btn.getAttribute?.('aria-disabled') !== 'true') {
-          stops.push({ row, focusEl: btn });
-        }
-        continue;
+    if (row.classList?.contains('j-table__section-row')) {
+      const btn = row.querySelector?.('.j-table__section-btn:not(:disabled)') ?? null;
+      if (isElementLike(btn) && btn.getAttribute?.('aria-disabled') !== 'true') {
+        stops.push({ row, focusEl: btn });
       }
+      continue;
+    }
 
-      if (row.hasAttribute('tabindex')) {
-        stops.push({ row, focusEl: row });
-        continue;
-      }
+    if (row.hasAttribute?.('tabindex')) {
+      stops.push({ row, focusEl: row });
+      continue;
+    }
 
-      const interactive = row.querySelector(
+    const interactive =
+      row.querySelector?.(
         'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
-      );
-      if (isElementLike(interactive)) {
-        stops.push({ row, focusEl: interactive });
-      }
+      ) ?? null;
+    if (isElementLike(interactive)) {
+      stops.push({ row, focusEl: interactive });
     }
   }
   return stops;
@@ -154,11 +193,9 @@ function syncSectionRow(table, sectionRow, expanded) {
     btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   }
   if (!sectionId) return;
-  for (const tbody of [...table.tBodies]) {
-    for (const row of [...tbody.rows]) {
-      if (row.dataset.sectionParent === sectionId) {
-        row.hidden = !expanded;
-      }
+  for (const row of getTableBodyRows(table, { includeHiddenBodies: true })) {
+    if (row.dataset?.sectionParent === sectionId) {
+      row.hidden = !expanded;
     }
   }
 }
@@ -272,8 +309,9 @@ export function createDataTable(root) {
   if (!table) return () => {};
 
   const thead = table.tHead;
-  const tbody = table.tBodies[0];
-  if (!tbody) return () => {};
+  const tbody = table.tBodies[0] ?? null;
+  if (!tbody && getTableBodyRows(table).length === 0) return () => {};
+  const rowHost = tbody ?? table;
 
   const searchInput = /** @type {HTMLInputElement | null} */ (
     root.querySelector('[data-table-search], .j-data-table__search input')
@@ -284,10 +322,8 @@ export function createDataTable(root) {
 
   /** @returns {HTMLTableRowElement[]} */
   const getDataRows = () =>
-    /** @type {HTMLTableRowElement[]} */ (
-      [...tbody.rows].filter(
-        (r) => !r.hasAttribute('data-empty') && !r.classList.contains('j-table__section-row'),
-      )
+    getTableBodyRows(table, { includeHiddenBodies: true }).filter(
+      (r) => !r.hasAttribute('data-empty') && !r.classList.contains('j-table__section-row'),
     );
 
   /** @returns {HTMLTableRowElement[]} */
@@ -385,9 +421,9 @@ export function createDataTable(root) {
       return String(va).localeCompare(String(vb), undefined, { numeric: true }) * dir;
     });
 
-    sorted.forEach((row) => tbody.appendChild(row));
-    const emptyRow = tbody.querySelector('tr[data-empty]');
-    if (emptyRow) tbody.appendChild(emptyRow);
+    sorted.forEach((row) => rowHost.appendChild(row));
+    const emptyRow = rowHost.querySelector('tr[data-empty]');
+    if (emptyRow) rowHost.appendChild(emptyRow);
 
     const key = th.dataset.key ?? (btn.textContent?.trim() || String(colIndex));
     root.dispatchEvent(
@@ -410,7 +446,7 @@ export function createDataTable(root) {
       return;
     }
 
-    if (tbody.contains(target)) {
+    if (table.contains(target) && !thead?.contains(target)) {
       syncSelectionState(true);
     }
   };
@@ -426,7 +462,7 @@ export function createDataTable(root) {
           typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
             ? CSS.escape(parentId)
             : parentId.replace(/["\\]/g, '\\$&');
-        const parentRow = tbody.querySelector(
+        const parentRow = table.querySelector(
           `tr.j-table__section-row[data-section-id="${safeParentId}"]`,
         );
         if (parentRow && !parentRow.hasAttribute('data-expanded') && !q) {
@@ -438,7 +474,7 @@ export function createDataTable(root) {
       row.hidden = !match;
       if (match) visible += 1;
     });
-    const emptyRow = /** @type {HTMLElement | null} */ (tbody.querySelector('tr[data-empty]'));
+    const emptyRow = /** @type {HTMLElement | null} */ (table.querySelector('tr[data-empty]'));
     if (emptyRow) emptyRow.hidden = visible > 0;
     syncSelectionState(false);
   };

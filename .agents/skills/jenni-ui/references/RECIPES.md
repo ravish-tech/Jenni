@@ -205,11 +205,11 @@ const expanded = ref<string[]>(['p1', 'p2']);
           <th>Status</th>
         </tr>
       </thead>
-      <JTableSection id="p1" label="Priority 1" :count="2">
+      <JTableSection id="p1" title="Priority 1" :count="2">
         <tr><td>R01</td><td>Context menu scroll isolation</td><td><JBadge tone="success">Shipped</JBadge></td></tr>
         <tr><td>R02</td><td>Imperative openAt(x, y)</td><td><JBadge tone="success">Shipped</JBadge></td></tr>
       </JTableSection>
-      <JTableSection id="p2" label="Priority 2" :count="1">
+      <JTableSection id="p2" title="Priority 2" :count="1">
         <tr><td>R09</td><td>Collapsible table sections</td><td><JBadge tone="success">Shipped</JBadge></td></tr>
       </JTableSection>
     </JTable>
@@ -315,10 +315,10 @@ function onRowContextMenu(payload: { row: PullRequestRow; event: MouseEvent }) {
 ## 6. Verified Action Toasts, Icon Registries, Live `xterm.js` Theming & Scoped Shortcuts
 
 ```ts
-import { toast, provideIcons, useShortcut, useThemeTokens } from 'jenni-vue';
-import { onThemeChange } from 'jenni-core';
+import { toast, provideJenni, useShortcut, useJenniTheme } from 'jenni-vue';
+import { getToken, onThemeChange } from 'jenni-core';
 
-// 1. Honest verified action toast (never shows false success on { ok: false })
+// 1. Honest verified action toast (error toasts stay open until closed)
 await toast.promise(
   () => fetch('/api/deploy', { method: 'POST' }).then((r) => r.json()),
   {
@@ -330,11 +330,14 @@ await toast.promise(
   },
 );
 
-// 2. Pluggable app icon registry (unsized <JIcon> inside JButton/JToggle/JStatusBar scales automatically;
-//    set `--j-icon-scale: 1.15` on :root if using a padded icon font like MDI)
-provideIcons((name) => customIconMap[name]);
+// 2. App-wide teleport & pluggable icon registry (SVG map, components, or { class: 'mdi mdi-...' })
+provideJenni({
+  teleport: 'body',
+  icon: (name) => customIconMap[name] ?? { class: `mdi mdi-${name}` },
+});
 
-// 3. Live theme sync for xterm.js, ECharts & CodeMirror/Monaco
+// 3. Live token resolution & theme sync for xterm.js, ECharts & CodeMirror/Monaco
+const darkBg = getToken('--j-bg', { mode: 'dark', format: 'hex' });
 const stop = onThemeChange((tokens) => {
   terminal.options.theme = tokens.terminal;
   chart.setOption({ color: tokens.charts.series });
@@ -342,4 +345,28 @@ const stop = onThemeChange((tokens) => {
 
 // 4. Visibility-aware shortcuts (ignored when paneRef's tab is hidden or behind a modal dialog)
 useShortcut('mod+enter', () => runQuery(), { scope: paneRef, allowModInInputs: true });
+```
+
+---
+
+## 7. Visual Option Cards (`JChoiceGrid` + `JRadioCard`)
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { JField, JChoiceGrid, JRadioCard } from 'jenni-vue';
+
+const engine = ref('postgres');
+</script>
+
+<template>
+  <JField label="Database engine">
+    <!-- Built-in roving tabindex + arrow-key selection; pass `multiple` for checkbox cards -->
+    <JChoiceGrid v-model="engine" :cols="3">
+      <JRadioCard value="postgres" icon="database" label="PostgreSQL 17" addon="Default" description="Transactional relational store." />
+      <JRadioCard value="sqlite" icon="layers" label="SQLite WAL" description="Embedded single-file local store." />
+      <JRadioCard value="clickhouse" icon="chart-bar" label="ClickHouse" description="Columnar analytical OLAP engine." />
+    </JChoiceGrid>
+  </JField>
+</template>
 ```

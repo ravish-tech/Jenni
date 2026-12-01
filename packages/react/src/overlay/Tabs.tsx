@@ -9,6 +9,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { syncTabIndicator, tabsKeydown } from 'jenni-core/behaviors/tabs.js';
+import { Icon } from '../display/Icon';
 import {
   TabsContext,
   cx,
@@ -177,9 +178,11 @@ export function TabList({ className, onKeyDown, children, ref, ...rest }: TabLis
 
 export interface TabProps extends Omit<ComponentProps<'button'>, 'value'> {
   value: string;
+  /** Leading icon name resolved via Icon / icon registry. */
+  icon?: string;
 }
 
-export function Tab({ value, disabled, className, onClick, children, ref, ...rest }: TabProps) {
+export function Tab({ value, icon, disabled, className, onClick, children, ref, ...rest }: TabProps) {
   const ctx = use(TabsContext);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const selected = ctx?.value === value;
@@ -209,6 +212,7 @@ export function Tab({ value, disabled, className, onClick, children, ref, ...res
       data-value={value}
       onClick={handleClick}
     >
+      {icon ? <Icon name={icon} /> : null}
       {children}
     </button>
   );

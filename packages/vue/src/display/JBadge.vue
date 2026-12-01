@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useSlots, type VNode } from 'vue';
 import { getEntityHue } from 'jenni-core/behaviors/entity-color.js';
+import JIcon from './JIcon.vue';
 import type { JBadgeProps } from './types';
 
 const props = withDefaults(defineProps<JBadgeProps>(), {
@@ -22,11 +23,13 @@ function extractVNodeText(nodes: VNode[] | undefined): string {
 }
 
 const entityHue = computed<number | undefined>(() => {
-  if (props.tone) return undefined;
-  if (typeof props.colorSeed === 'string' && props.colorSeed.trim()) {
-    return getEntityHue(props.colorSeed.trim());
+  if (!props.colorSeed && !props.autoColor && props.tone !== 'auto') return undefined;
+  if (props.tone && props.tone !== 'auto') return undefined;
+  if (typeof props.colorSeed === 'string') {
+    const trimmed = props.colorSeed.trim();
+    if (trimmed) return getEntityHue(trimmed);
   }
-  if (props.colorSeed === true || props.autoColor === true) {
+  if (props.tone === 'auto' || props.colorSeed === true || props.autoColor === true) {
     const text = extractVNodeText(slots.default?.()).trim();
     if (text) return getEntityHue(text);
   }
@@ -39,12 +42,12 @@ const entityHue = computed<number | undefined>(() => {
     class="j-badge"
     :data-variant="variant"
     :data-size="size === 'md' ? undefined : size"
-    :data-tone="tone"
+    :data-tone="tone && tone !== 'auto' ? tone : undefined"
     :data-entity-color="entityHue !== undefined ? '' : undefined"
     :style="entityHue !== undefined ? { '--j-entity-hue': String(entityHue) } : undefined"
   >
     <span v-if="dot" class="j-badge__dot" aria-hidden="true" />
-    <slot name="icon" />
+    <slot name="icon"><JIcon v-if="icon" :name="icon" /></slot>
     <slot />
     <button
       v-if="removable || closable"

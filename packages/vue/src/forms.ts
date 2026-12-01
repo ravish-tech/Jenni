@@ -11,6 +11,17 @@ export { default as JTextarea } from './forms/JTextarea.vue';
 export { default as JCheckbox } from './forms/JCheckbox.vue';
 export { default as JRadio } from './forms/JRadio.vue';
 export { default as JRadioGroup } from './forms/JRadioGroup.vue';
+export {
+  default as JChoiceGrid,
+  type JChoiceGridProps,
+  type ChoiceGridValue,
+} from './forms/JChoiceGrid.vue';
+export {
+  default as JRadioCard,
+  default as JChoiceCard,
+  type JRadioCardProps,
+  type JRadioCardProps as JChoiceCardProps,
+} from './forms/JRadioCard.vue';
 export { default as JSwitch } from './forms/JSwitch.vue';
 export {
   default as JSelect,
@@ -39,6 +50,9 @@ export type {
   ButtonVariant,
   ToggleVariant,
   SegmentedOption,
+  ChoiceCardOption,
+  ChoiceCardLayout,
+  ChoiceGridCols,
   Orientation as FormOrientation,
   DatePickerMode,
   DateRange,

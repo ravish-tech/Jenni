@@ -9,6 +9,7 @@ import {
   type ToggleEvent,
 } from 'react';
 import { createMenu, createSubmenu } from 'jenni-core/behaviors/menu.js';
+import { Icon } from '../display/Icon';
 import {
   alignAttr,
   cx,
@@ -149,7 +150,7 @@ type DropdownItemOwnProps<T extends ElementType> = {
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   onSelect?: (event: CustomEvent) => void;
-  icon?: ReactNode;
+  icon?: string | ReactNode;
   shortcut?: ReactNode;
   tone?: MenuItemTone;
   inset?: boolean;
@@ -227,7 +228,11 @@ export function DropdownItem<T extends ElementType = 'button'>({
       data-close={flag(closeOnSelect)}
       data-text-value={textValue}
     >
-      {icon}
+      {icon != null && (
+        <span className="j-menu__icon" aria-hidden="true">
+          {typeof icon === 'string' ? <Icon name={icon} /> : icon}
+        </span>
+      )}
       {children}
       {shortcut != null && <kbd className="j-menu__shortcut">{shortcut}</kbd>}
     </Tag>
@@ -236,7 +241,7 @@ export function DropdownItem<T extends ElementType = 'button'>({
 
 export interface DropdownSubProps extends Omit<ComponentProps<'div'>, 'children'> {
   label?: ReactNode;
-  icon?: ReactNode;
+  icon?: string | ReactNode;
   inset?: boolean;
   disabled?: boolean;
   textValue?: string;
@@ -314,7 +319,11 @@ export function DropdownSub({
         data-text-value={resolvedTextValue}
         className="j-menu__item j-menu__sub-trigger"
       >
-        {icon}
+        {icon != null && (
+          <span className="j-menu__icon" aria-hidden="true">
+            {typeof icon === 'string' ? <Icon name={icon} /> : icon}
+          </span>
+        )}
         {label}
         <svg
           className="j-menu__sub-chevron"

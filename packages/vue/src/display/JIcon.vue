@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /// <reference path="./icon-core.d.ts" />
 import { computed, inject, type Component } from 'vue';
-import { parseSvgIcon, resolveIcon } from 'jenni-core/behaviors/icon.js';
+import { parseFontIcon, parseSvgIcon, resolveIcon } from 'jenni-core/behaviors/icon.js';
+import { useJenniConfig } from '../composables/useJenni';
 import { JIconKey, type JIconPresetSize, type JIconSize, type JIconTone } from './icon-context';
 
 export interface JIconProps {
@@ -23,6 +24,7 @@ const PRESET_SIZES = new Set<string>(['xs', 'sm', 'md', 'lg', 'xl']);
 
 const props = defineProps<JIconProps>();
 const injectedResolver = inject(JIconKey, undefined);
+const jenniConfig = useJenniConfig();
 
 const dataSize = computed<JIconPresetSize | undefined>(() =>
   typeof props.size === 'string' && PRESET_SIZES.has(props.size)
@@ -44,13 +46,18 @@ const iconStyle = computed<Record<string, string> | undefined>(() => {
 const hasLabel = computed(() => Boolean(props.label && props.label.trim().length > 0));
 
 const resolved = computed(() =>
-  props.name ? resolveIcon<Component>(props.name, injectedResolver ?? null) : null,
+  props.name
+    ? resolveIcon<Component>(props.name, injectedResolver ?? jenniConfig?.icon ?? null)
+    : null,
 );
 
 const svgDef = computed(() => (resolved.value ? parseSvgIcon(resolved.value) : null));
+const fontDef = computed(() =>
+  resolved.value && !svgDef.value ? parseFontIcon(resolved.value) : null,
+);
 
 const compDef = computed<Component | null>(() => {
-  if (!resolved.value || svgDef.value) return null;
+  if (!resolved.value || svgDef.value || fontDef.value) return null;
   if (typeof resolved.value === 'function' || typeof resolved.value === 'object') {
     return resolved.value as Component;
   }
@@ -80,6 +87,12 @@ const compDef = computed<Component | null>(() => {
       focusable="false"
       aria-hidden="true"
       v-html="svgDef.body"
+    />
+    <i
+      v-else-if="fontDef"
+      :class="fontDef.className"
+      class="j-icon__glyph"
+      aria-hidden="true"
     />
     <component
       :is="compDef"

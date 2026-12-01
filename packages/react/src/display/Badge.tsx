@@ -5,15 +5,18 @@ import type {
   ReactNode,
 } from 'react';
 import { getEntityHue } from 'jenni-core/behaviors/entity-color.js';
+import { Icon } from './Icon';
 import { attr, type DisplaySize, type DisplayTone } from './types';
 
 export interface BadgeProps extends ComponentProps<'span'> {
   variant?: 'soft' | 'solid' | 'outline';
   size?: DisplaySize;
-  tone?: DisplayTone;
+  /** Semantic tone or `'auto'` for deterministic OKLCH color derived from badge text. */
+  tone?: DisplayTone | 'auto';
   /** Show a leading status dot. */
   dot?: boolean;
-  icon?: ReactNode;
+  /** Leading icon name resolved via `Icon` / icon registry, or a custom `ReactNode`. */
+  icon?: string | ReactNode;
   /** Render a trailing `×` remove button and invoke `onRemove`. */
   removable?: boolean;
   /** Alias for `removable`. */
@@ -55,11 +58,14 @@ export function Badge({
   children,
   ...rest
 }: BadgeProps) {
+  const resolvedTone = tone === 'auto' ? undefined : tone;
   let entityHue: number | undefined;
-  if (!tone) {
-    if (typeof colorSeed === 'string' && colorSeed.trim()) {
-      entityHue = getEntityHue(colorSeed.trim());
-    } else if (colorSeed === true || autoColor === true) {
+  if ((colorSeed || autoColor || tone === 'auto') && !resolvedTone) {
+    if (typeof colorSeed === 'string') {
+      const trimmed = colorSeed.trim();
+      if (trimmed) entityHue = getEntityHue(trimmed);
+    }
+    if (entityHue === undefined && (tone === 'auto' || colorSeed === true || autoColor === true)) {
       const text = extractTextContent(children).trim();
       if (text) entityHue = getEntityHue(text);
     }
@@ -77,11 +83,11 @@ export function Badge({
       className={className ? `j-badge ${className}` : 'j-badge'}
       data-variant={variant}
       data-size={attr(size, 'md')}
-      data-tone={tone}
+      data-tone={resolvedTone}
       data-entity-color={entityHue !== undefined ? '' : undefined}
     >
       {dot && <span className="j-badge__dot" aria-hidden="true" />}
-      {icon}
+      {typeof icon === 'string' ? <Icon name={icon} /> : icon}
       {children}
       {(removable || closable) && (
         <button

@@ -63,6 +63,20 @@
     shape-rendering: geometricPrecision;
   }
 
+  :where(.j-icon) {
+    & > :where(i, .j-icon__glyph) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: calc(var(--_size) * var(--j-icon-scale, 1));
+      block-size: calc(var(--_size) * var(--j-icon-scale, 1));
+      font-size: calc(var(--_size) * var(--j-icon-scale, 1));
+      font-style: normal;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+  }
+
   :where(.j-icon[data-spin]) {
     animation: j-icon-spin 1s linear infinite;
   }

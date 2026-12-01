@@ -62,9 +62,13 @@ export {
 } from './overlay/Menubar';
 export {
   TabStrip,
+  TabStrip as DocumentTabs,
   type TabStripItem,
+  type TabStripItem as DocumentTabItem,
   type TabStripProps,
+  type TabStripProps as DocumentTabsProps,
   type TabStripHandle,
+  type TabStripHandle as DocumentTabsHandle,
   type TabStripSize,
   type TabStripIndicatorTone,
 } from './overlay/TabStrip';

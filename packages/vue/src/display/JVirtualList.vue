@@ -11,6 +11,9 @@ export interface JVirtualListProps<T = any> {
   height?: number | string;
   overscan?: number;
   keyField?: string | ((item: T, index: number) => string | number);
+  followOutput?: boolean | 'smooth';
+  stickToBottom?: boolean;
+  followThreshold?: number;
   divided?: boolean;
   role?: string;
   ariaLabel?: string;
@@ -19,6 +22,8 @@ export interface JVirtualListProps<T = any> {
 export interface JVirtualListHandle {
   scrollToIndex: (index: number, align?: VirtualScrollAlign, behavior?: ScrollBehavior) => void;
   scrollToOffset: (offset: number, behavior?: ScrollBehavior) => void;
+  scrollToBottom: (behavior?: ScrollBehavior) => void;
+  isAtBottom: () => boolean;
   refresh: (clearCache?: boolean) => void;
   readonly element: HTMLElement | null;
 }
@@ -27,6 +32,7 @@ export interface JVirtualListHandle {
 <script setup lang="ts" generic="T = any">
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -39,10 +45,16 @@ import {
   type VirtualizerController,
 } from 'jenni-core/behaviors/virtual-list.js';
 
+const FOCUSABLE_DESCENDANT =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 const props = withDefaults(defineProps<JVirtualListProps<T>>(), {
   estimateHeight: 36,
   height: 400,
   overscan: 6,
+  followOutput: false,
+  stickToBottom: false,
+  followThreshold: 24,
   divided: false,
   role: 'list',
 });
@@ -53,7 +65,10 @@ defineSlots<{
 }>();
 
 const viewportEl = ref<HTMLElement | null>(null);
+const focusSentinelEl = ref<HTMLElement | null>(null);
 let ctrl: VirtualizerController | null = null;
+let focusedIndex: number | null = null;
+let focusedSubIndex = -1;
 
 function computeInitialSlice() {
   const total = props.items.length;
@@ -111,15 +126,46 @@ onMounted(() => {
     itemHeight: props.itemHeight,
     estimateHeight: props.estimateHeight,
     overscan: props.overscan,
+    followOutput: props.followOutput,
+    stickToBottom: props.stickToBottom,
+    followThreshold: props.followThreshold,
     onChange: applyState,
   });
 });
 
 watch(
-  () => [props.items.length, props.itemHeight, props.estimateHeight, props.overscan] as const,
-  ([count, itemHeight, estimateHeight, overscan]) => {
+  () =>
+    [
+      props.items.length,
+      props.itemHeight,
+      props.estimateHeight,
+      props.overscan,
+      props.followOutput,
+      props.stickToBottom,
+      props.followThreshold,
+    ] as const,
+  ([
+    count,
+    itemHeight,
+    estimateHeight,
+    overscan,
+    followOutput,
+    stickToBottom,
+    followThreshold,
+  ]) => {
+    if (focusedIndex !== null && focusedIndex >= count) {
+      focusedIndex = count > 0 ? count - 1 : null;
+    }
     if (ctrl) {
-      ctrl.setOptions({ count, itemHeight, estimateHeight, overscan });
+      ctrl.setOptions({
+        count,
+        itemHeight,
+        estimateHeight,
+        overscan,
+        followOutput,
+        stickToBottom,
+        followThreshold,
+      });
     } else {
       const next = computeInitialSlice();
       visibleIndices.value = next.indices;
@@ -128,6 +174,79 @@ watch(
     }
   },
 );
+
+function syncRetainedFocus() {
+  if (focusedIndex === null || typeof document === 'undefined') return;
+  const vp = viewportEl.value;
+  const sentinel = focusSentinelEl.value;
+  if (!vp || !sentinel) return;
+
+  const isVisible = visibleIndices.value.includes(focusedIndex);
+  const active = document.activeElement;
+
+  if (!isVisible) {
+    if (active === document.body || (active && vp.contains(active) && active !== sentinel)) {
+      sentinel.focus({ preventScroll: true });
+    }
+    return;
+  }
+
+  if (active === sentinel || active === document.body) {
+    const itemEl = vp.querySelector<HTMLElement>(`[data-virtual-index="${focusedIndex}"]`);
+    if (!itemEl) return;
+    if (focusedSubIndex >= 0) {
+      const targets = itemEl.querySelectorAll<HTMLElement>(FOCUSABLE_DESCENDANT);
+      const target = targets[focusedSubIndex] ?? targets[0] ?? itemEl;
+      target.focus({ preventScroll: true });
+    } else {
+      itemEl.focus({ preventScroll: true });
+    }
+  }
+}
+
+watch(visibleIndices, () => {
+  if (focusedIndex !== null) {
+    nextTick(syncRetainedFocus);
+  }
+});
+
+function onFocusIn(event: FocusEvent) {
+  const target = event.target as HTMLElement | null;
+  if (!target || target === focusSentinelEl.value) return;
+  const itemEl = target.closest?.('[data-virtual-index]') as HTMLElement | null;
+  if (!itemEl || !viewportEl.value?.contains(itemEl)) return;
+  const idx = Number(itemEl.dataset.virtualIndex);
+  if (!Number.isInteger(idx) || idx < 0) return;
+
+  focusedIndex = idx;
+  if (target === itemEl) {
+    focusedSubIndex = -1;
+  } else {
+    const targets = Array.from(itemEl.querySelectorAll<HTMLElement>(FOCUSABLE_DESCENDANT));
+    focusedSubIndex = targets.indexOf(target);
+    if (focusedSubIndex < 0) focusedSubIndex = 0;
+  }
+}
+
+function onFocusOut(event: FocusEvent) {
+  const vp = viewportEl.value;
+  if (!vp || focusedIndex === null) return;
+  const related = event.relatedTarget as Node | null;
+  if (related && !vp.contains(related)) {
+    focusedIndex = null;
+    focusedSubIndex = -1;
+    return;
+  }
+  if (!related) {
+    const target = event.target as HTMLElement | null;
+    if (target && !target.isConnected && !visibleIndices.value.includes(focusedIndex)) {
+      focusSentinelEl.value?.focus({ preventScroll: true });
+    } else if (target?.isConnected && visibleIndices.value.includes(focusedIndex)) {
+      focusedIndex = null;
+      focusedSubIndex = -1;
+    }
+  }
+}
 
 onBeforeUnmount(() => {
   ctrl?.destroy();
@@ -188,12 +307,30 @@ const itemRole = computed(() => {
   return undefined;
 });
 
+const sentinelStyle = {
+  position: 'sticky' as const,
+  insetBlockStart: '0px',
+  inlineSize: '0px',
+  blockSize: '0px',
+  overflow: 'hidden',
+  opacity: 0,
+  pointerEvents: 'none' as const,
+};
+
 function scrollToIndex(index: number, align?: VirtualScrollAlign, behavior?: ScrollBehavior) {
   ctrl?.scrollToIndex(index, align, behavior);
 }
 
 function scrollToOffset(offset: number, behavior?: ScrollBehavior) {
   ctrl?.scrollToOffset(offset, behavior);
+}
+
+function scrollToBottom(behavior?: ScrollBehavior) {
+  ctrl?.scrollToBottom(behavior);
+}
+
+function isAtBottom(): boolean {
+  return ctrl ? ctrl.isAtBottom() : true;
 }
 
 function refresh(clearCache?: boolean) {
@@ -203,6 +340,8 @@ function refresh(clearCache?: boolean) {
 defineExpose({
   scrollToIndex,
   scrollToOffset,
+  scrollToBottom,
+  isAtBottom,
   refresh,
   element: viewportEl,
 });
@@ -217,7 +356,16 @@ defineExpose({
     :aria-label="ariaLabel"
     :data-divided="divided ? '' : undefined"
     :style="rootStyle"
+    @focusin="onFocusIn"
+    @focusout="onFocusOut"
   >
+    <span
+      ref="focusSentinelEl"
+      tabindex="-1"
+      aria-hidden="true"
+      data-virtual-focus-sentinel=""
+      :style="sentinelStyle"
+    />
     <div v-if="items.length === 0" class="j-virtual-list__empty">
       <slot name="empty" />
     </div>
@@ -232,6 +380,7 @@ defineExpose({
           :aria-posinset="itemRole ? row.idx + 1 : undefined"
           :aria-setsize="itemRole ? items.length : undefined"
           :data-v-index="row.idx"
+          :data-virtual-index="row.idx"
           :style="getItemStyle(row.idx)"
         >
           <slot :item="row.item" :index="row.idx" />

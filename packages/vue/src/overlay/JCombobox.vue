@@ -22,6 +22,7 @@ const props = withDefaults(
     invalid?: boolean;
     name?: string;
     filter?: boolean | ((option: ComboboxOption, query: string) => boolean);
+    allowCustom?: boolean;
     allowCustomValue?: boolean;
     freeSolo?: boolean;
     commitOnBlur?: boolean;
@@ -29,7 +30,7 @@ const props = withDefaults(
     loading?: boolean;
     loadingText?: string;
     debounce?: number;
-    search?: string;
+    search?: string | ((query: string, signal: AbortSignal) => Promise<ComboboxOption[]>);
   }>(),
   {
     options: () => [],
@@ -52,19 +53,36 @@ const emit = defineEmits<{
   create: [value: string];
 }>();
 
+defineSlots<{
+  option?: (props: { option: ComboboxOption; selected: boolean; highlighted: boolean }) => any;
+}>();
+
 const baseId = useId();
 const listboxId = `${baseId}-listbox`;
 const shellEl = ref<HTMLElement | null>(null);
 const inputEl = ref<HTMLInputElement | null>(null);
 const listboxEl = ref<HTMLElement | null>(null);
 
+const isAsyncSearch = computed(() => typeof props.search === 'function');
+const initialSearchText = typeof props.search === 'string' ? props.search : '';
+
 const open = ref(false);
-const query = ref(props.search ?? '');
-const isTyping = ref(Boolean(props.search));
+const query = ref(initialSearchText);
+const isTyping = ref(Boolean(initialSearchText));
 const activeValue = ref<string | null>(null);
+const asyncOptions = ref<ComboboxOption[] | null>(null);
+const asyncLoading = ref(false);
 let stopAnchor: (() => void) | null = null;
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
-let lastInternalSearch: string | undefined = props.search;
+let activeAbort: AbortController | null = null;
+let requestSeq = 0;
+let lastInternalSearch: string | undefined =
+  typeof props.search === 'string' ? props.search : undefined;
+
+const effectiveLoading = computed(() => Boolean(props.loading || asyncLoading.value));
+const activeOptions = computed<ComboboxOption[]>(() =>
+  isAsyncSearch.value && asyncOptions.value !== null ? asyncOptions.value : props.options,
+);
 
 const knownOptions = new Map<string, ComboboxOption>();
 watch(
@@ -80,6 +98,7 @@ watch(
 watch(
   () => props.search,
   (next) => {
+    if (typeof next === 'function') return;
     const resolved = next ?? '';
     if (resolved !== query.value) {
       query.value = resolved;
@@ -91,7 +110,9 @@ watch(
   },
 );
 
-const isFreeSolo = computed(() => Boolean(props.allowCustomValue || props.freeSolo));
+const isFreeSolo = computed(() =>
+  Boolean(props.allowCustom || props.allowCustomValue || props.freeSolo),
+);
 
 const effectiveCommitOnBlur = computed(() =>
   props.commitOnBlur !== undefined ? props.commitOnBlur : !props.multiple && isFreeSolo.value,
@@ -104,14 +125,77 @@ function clearSearchTimer() {
   }
 }
 
+function cancelAsyncSearch() {
+  clearSearchTimer();
+  requestSeq += 1;
+  if (activeAbort) {
+    activeAbort.abort();
+    activeAbort = null;
+  }
+  asyncLoading.value = false;
+}
+
+function runAsyncSearch(nextQuery: string, immediate = false) {
+  if (typeof props.search !== 'function') return;
+  const provider = props.search;
+  clearSearchTimer();
+  if (activeAbort) {
+    activeAbort.abort();
+    activeAbort = null;
+  }
+  const seq = ++requestSeq;
+  const waitMs = immediate ? 0 : props.debounce && props.debounce > 0 ? props.debounce : 150;
+  asyncLoading.value = true;
+
+  const invoke = () => {
+    searchTimer = null;
+    if (seq !== requestSeq || typeof props.search !== 'function') return;
+    const controller = new AbortController();
+    activeAbort = controller;
+    Promise.resolve()
+      .then(() => provider(nextQuery, controller.signal))
+      .then(
+        (results) => {
+          if (seq !== requestSeq || controller.signal.aborted) return;
+          activeAbort = null;
+          asyncLoading.value = false;
+          const resolvedList = Array.isArray(results) ? results : [];
+          for (const opt of resolvedList) {
+            knownOptions.set(opt.value, opt);
+          }
+          asyncOptions.value = resolvedList;
+        },
+        () => {
+          if (seq !== requestSeq || controller.signal.aborted) return;
+          activeAbort = null;
+          asyncLoading.value = false;
+        },
+      );
+  };
+
+  if (waitMs <= 0) {
+    invoke();
+  } else {
+    searchTimer = setTimeout(invoke, waitMs);
+  }
+}
+
 function updateQuery(next: string, emitImmediateSearch = false, emitDebouncedSearch = false) {
   const changed = query.value !== next;
   query.value = next;
   lastInternalSearch = next;
-  if (changed || props.search !== undefined) {
+  if (!isAsyncSearch.value && (changed || props.search !== undefined)) {
     if (changed || props.search !== next) {
       emit('update:search', next);
     }
+  }
+  if (isAsyncSearch.value) {
+    if (emitImmediateSearch) {
+      runAsyncSearch(next, true);
+    } else if (emitDebouncedSearch) {
+      runAsyncSearch(next, false);
+    }
+    return;
   }
   if (emitImmediateSearch) {
     clearSearchTimer();
@@ -141,12 +225,19 @@ const selectedSingleOption = computed(() => {
   if (props.multiple || typeof props.modelValue !== 'string' || !props.modelValue) {
     return undefined;
   }
-  return props.options.find((o) => o.value === props.modelValue) ?? knownOptions.get(props.modelValue);
+  return (
+    activeOptions.value.find((o) => o.value === props.modelValue) ??
+    props.options.find((o) => o.value === props.modelValue) ??
+    knownOptions.get(props.modelValue)
+  );
 });
 
 const selectedChipOptions = computed(() => {
   if (!props.multiple) return [];
-  const map = new Map(props.options.map((o) => [o.value, o]));
+  const map = new Map(activeOptions.value.map((o) => [o.value, o]));
+  for (const o of props.options) {
+    if (!map.has(o.value)) map.set(o.value, o);
+  }
   return selectedValues.value.map((v) => map.get(v) ?? knownOptions.get(v) ?? { value: v, label: v });
 });
 
@@ -167,23 +258,32 @@ const defaultFilter = (opt: ComboboxOption, q: string) => {
 };
 
 const activeQuery = computed(() =>
-  isTyping.value || props.search !== undefined ? query.value : '',
+  isTyping.value || typeof props.search === 'string' ? query.value : '',
+);
+
+const effectiveFilter = computed(() =>
+  isAsyncSearch.value
+    ? typeof props.filter === 'function'
+      ? props.filter
+      : false
+    : props.filter,
 );
 
 const filteredOptions = computed(() => {
-  if (props.filter === false) return props.options;
+  const source = activeOptions.value;
+  if (effectiveFilter.value === false) return source;
   const q = activeQuery.value;
-  if (!q.trim()) return props.options;
-  const fn = typeof props.filter === 'function' ? props.filter : defaultFilter;
-  return props.options.filter((opt) => fn(opt, q));
+  if (!q.trim()) return source;
+  const fn = typeof effectiveFilter.value === 'function' ? effectiveFilter.value : defaultFilter;
+  return source.filter((opt) => fn(opt, q));
 });
 
 const creatableOption = computed<ComboboxOption | null>(() => {
-  if (!props.creatable || props.loading) return null;
+  if (!props.creatable || effectiveLoading.value) return null;
   const trimmed = activeQuery.value.trim();
   if (!trimmed) return null;
   const lower = trimmed.toLowerCase();
-  const exists = props.options.some(
+  const exists = activeOptions.value.some(
     (opt) => opt.value.toLowerCase() === lower || opt.label.toLowerCase() === lower,
   );
   if (exists) return null;
@@ -303,15 +403,15 @@ function commitCustomValue(raw: string, emitCreateIfNew = false) {
   const trimmed = raw.trim();
   if (!trimmed || props.disabled) return;
 
-  if (emitCreateIfNew && props.creatable && !props.loading) {
+  if (emitCreateIfNew && props.creatable && !effectiveLoading.value) {
     const lower = trimmed.toLowerCase();
-    const exists = props.options.some(
+    const exists = activeOptions.value.some(
       (opt) => opt.value.toLowerCase() === lower || opt.label.toLowerCase() === lower,
     );
     if (!exists) emit('create', trimmed);
   }
 
-  clearSearchTimer();
+  cancelAsyncSearch();
   isTyping.value = false;
   updateQuery('');
 
@@ -340,13 +440,16 @@ function onToggle(e: Event) {
   const opened = (e as ToggleEvent).newState === 'open';
   open.value = opened;
   if (opened) {
+    if (isAsyncSearch.value && asyncOptions.value === null && !asyncLoading.value) {
+      runAsyncSearch(query.value, true);
+    }
     if (activeValue.value == null && !isTyping.value) {
       pickInitialHighlight(false, false);
     }
   } else {
     activeValue.value = null;
     if (commitPendingIfNeeded()) return;
-    clearSearchTimer();
+    cancelAsyncSearch();
     isTyping.value = false;
     updateQuery('');
   }
@@ -354,7 +457,7 @@ function onToggle(e: Event) {
 
 function selectCreatableOption(opt: ComboboxOption) {
   if (props.disabled) return;
-  clearSearchTimer();
+  cancelAsyncSearch();
   isTyping.value = false;
   updateQuery('');
   emit('create', opt.value);
@@ -376,7 +479,8 @@ function selectOption(opt: ComboboxOption) {
     selectCreatableOption(opt);
     return;
   }
-  clearSearchTimer();
+  knownOptions.set(opt.value, opt);
+  cancelAsyncSearch();
   isTyping.value = false;
   updateQuery('');
   if (props.multiple) {
@@ -438,7 +542,7 @@ function onInputBlur(e: FocusEvent) {
   }
   if (commitPendingIfNeeded()) return;
   if (isTyping.value) {
-    clearSearchTimer();
+    cancelAsyncSearch();
     isTyping.value = false;
     updateQuery('');
   }
@@ -498,7 +602,7 @@ function onKeyDown(e: KeyboardEvent) {
       if (open.value || isTyping.value) {
         e.preventDefault();
         e.stopPropagation();
-        clearSearchTimer();
+        cancelAsyncSearch();
         isTyping.value = false;
         updateQuery('');
         activeValue.value = null;
@@ -554,7 +658,7 @@ watch(enabledFiltered, (list) => {
 });
 
 onBeforeUnmount(() => {
-  clearSearchTimer();
+  cancelAsyncSearch();
   stopAnchor?.();
 });
 </script>
@@ -565,7 +669,7 @@ onBeforeUnmount(() => {
     class="j-combobox"
     :data-size="size === 'md' ? undefined : size"
     :data-multiple="multiple ? '' : undefined"
-    :data-loading="loading ? '' : undefined"
+    :data-loading="effectiveLoading ? '' : undefined"
     :data-disabled="disabled ? '' : undefined"
     :aria-invalid="invalid ? 'true' : undefined"
     v-bind="$attrs"
@@ -626,7 +730,7 @@ onBeforeUnmount(() => {
     />
 
     <div class="j-combobox__controls">
-      <span v-if="loading" class="j-combobox__spinner" aria-hidden="true" />
+      <span v-if="effectiveLoading" class="j-combobox__spinner" aria-hidden="true" />
       <button
         v-if="showClear"
         type="button"
@@ -678,12 +782,12 @@ onBeforeUnmount(() => {
     popover="auto"
     role="listbox"
     :aria-multiselectable="multiple ? 'true' : undefined"
-    :aria-busy="loading ? 'true' : undefined"
+    :aria-busy="effectiveLoading ? 'true' : undefined"
     @pointerdown.prevent
     @toggle="onToggle"
   >
     <div
-      v-if="loading && groupedBuckets.length"
+      v-if="effectiveLoading && groupedBuckets.length"
       class="j-combobox__loading"
       data-inline=""
       role="status"
@@ -710,12 +814,19 @@ onBeforeUnmount(() => {
             @pointerenter="opt.disabled ? undefined : (activeValue = opt.value)"
             @click="selectOption(opt)"
           >
-            <div class="j-combobox__option-body">
-              <span class="j-combobox__option-label">{{ opt.label }}</span>
-              <span v-if="opt.description" class="j-combobox__option-description">
-                {{ opt.description }}
-              </span>
-            </div>
+            <slot
+              name="option"
+              :option="opt"
+              :selected="isSelected(opt.value)"
+              :highlighted="activeValue === opt.value"
+            >
+              <div class="j-combobox__option-body">
+                <span class="j-combobox__option-label">{{ opt.label }}</span>
+                <span v-if="opt.description" class="j-combobox__option-description">
+                  {{ opt.description }}
+                </span>
+              </div>
+            </slot>
           </div>
         </div>
         <template v-else>
@@ -732,19 +843,26 @@ onBeforeUnmount(() => {
             @pointerenter="opt.disabled ? undefined : (activeValue = opt.value)"
             @click="selectOption(opt)"
           >
-            <div class="j-combobox__option-body">
-              <span class="j-combobox__option-label">{{ opt.label }}</span>
-              <span v-if="opt.description" class="j-combobox__option-description">
-                {{ opt.description }}
-              </span>
-            </div>
+            <slot
+              name="option"
+              :option="opt"
+              :selected="isSelected(opt.value)"
+              :highlighted="activeValue === opt.value"
+            >
+              <div class="j-combobox__option-body">
+                <span class="j-combobox__option-label">{{ opt.label }}</span>
+                <span v-if="opt.description" class="j-combobox__option-description">
+                  {{ opt.description }}
+                </span>
+              </div>
+            </slot>
           </div>
         </template>
       </template>
     </template>
 
     <div
-      v-else-if="loading"
+      v-else-if="effectiveLoading"
       class="j-combobox__loading"
       role="status"
       aria-live="polite"
@@ -779,7 +897,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="!loading && !groupedBuckets.length && !creatableOption" class="j-combobox__empty">
+    <div
+      v-if="!effectiveLoading && !groupedBuckets.length && !creatableOption"
+      class="j-combobox__empty"
+    >
       {{ emptyText }}
     </div>
   </div>

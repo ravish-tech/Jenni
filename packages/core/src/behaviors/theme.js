@@ -5,12 +5,20 @@
 /**
  * @typedef {{
  *   series: [string, string, string, string, string, string, string, string],
+ *   sequential: [string, string, string, string, string],
+ *   diverging: [string, string, string, string, string],
  *   grid: string,
  *   axis: string,
  *   crosshair: string,
  *   tooltipBg: string,
  *   tooltipBorder: string,
  * }} ChartPalette
+ *
+ * @typedef {{
+ *   mode?: 'light' | 'dark',
+ *   format?: 'hex' | 'rgb',
+ *   root?: HTMLElement,
+ * }} GetTokenOptions
  *
  * @typedef {{
  *   isDark: boolean,
@@ -129,13 +137,31 @@ const FALLBACK_VARS = {
   '--j-chart-crosshair': 'light-dark(oklch(55% 0.01 var(--j-hue-neutral) / 0.45), oklch(70% 0.008 var(--j-hue-neutral) / 0.45))',
   '--j-chart-tooltip-bg': 'light-dark(oklch(100% 0 0 / 0.96), oklch(20.5% var(--j-chroma-neutral) var(--j-hue-neutral) / 0.96))',
   '--j-chart-tooltip-border': 'var(--j-border)',
+  '--j-chart-seq-1': 'light-dark(oklch(88% 0.045 var(--j-hue)), oklch(32% 0.06 var(--j-hue)))',
+  '--j-chart-seq-2': 'light-dark(oklch(76% 0.085 var(--j-hue)), oklch(46% 0.095 var(--j-hue)))',
+  '--j-chart-seq-3': 'light-dark(oklch(63% 0.125 var(--j-hue)), oklch(60% 0.125 var(--j-hue)))',
+  '--j-chart-seq-4': 'light-dark(oklch(50% 0.155 var(--j-hue)), oklch(73% 0.135 var(--j-hue)))',
+  '--j-chart-seq-5': 'light-dark(oklch(38% 0.135 var(--j-hue)), oklch(85% 0.095 var(--j-hue)))',
+  '--j-chart-div-1': 'light-dark(oklch(48% 0.15 var(--j-hue)), oklch(68% 0.135 var(--j-hue)))',
+  '--j-chart-div-2': 'light-dark(oklch(70% 0.085 var(--j-hue)), oklch(48% 0.085 var(--j-hue)))',
+  '--j-chart-div-3': 'light-dark(oklch(90% 0.006 var(--j-hue-neutral)), oklch(30% 0.007 var(--j-hue-neutral)))',
+  '--j-chart-div-4': 'light-dark(oklch(72% 0.105 32), oklch(50% 0.105 32))',
+  '--j-chart-div-5': 'light-dark(oklch(53% 0.165 25), oklch(68% 0.15 25))',
   '--j-code-bg': 'light-dark(oklch(97.8% 0.004 var(--j-hue-neutral)), oklch(16.2% 0.005 var(--j-hue-neutral)))',
   '--j-code-fg': 'light-dark(oklch(22% 0.009 var(--j-hue-neutral)), oklch(92% 0.005 var(--j-hue-neutral)))',
   '--j-code-gutter-bg': 'light-dark(oklch(96.4% 0.005 var(--j-hue-neutral)), oklch(15.2% 0.005 var(--j-hue-neutral)))',
   '--j-code-gutter-fg': 'light-dark(oklch(62% 0.008 var(--j-hue-neutral)), oklch(48% 0.008 var(--j-hue-neutral)))',
   '--j-code-line-active': 'light-dark(oklch(94.2% 0.008 var(--j-hue-neutral) / 0.65), oklch(23% 0.008 var(--j-hue-neutral) / 0.65))',
+  '--j-code-line-highlight': 'light-dark(oklch(92.5% 0.03 var(--j-hue) / 0.55), oklch(28.5% 0.05 var(--j-hue) / 0.44))',
   '--j-code-selection': 'light-dark(oklch(88% 0.045 var(--j-hue) / 0.55), oklch(34% 0.065 var(--j-hue) / 0.55))',
   '--j-code-cursor': 'var(--j-accent)',
+  '--j-code-keyword': 'var(--j-syntax-keyword)',
+  '--j-code-string': 'var(--j-syntax-string)',
+  '--j-code-number': 'var(--j-syntax-number)',
+  '--j-code-comment': 'var(--j-syntax-comment)',
+  '--j-code-type': 'var(--j-syntax-type)',
+  '--j-code-function': 'var(--j-syntax-function)',
+  '--j-code-variable': 'var(--j-syntax-variable)',
   '--j-syntax-keyword': 'light-dark(oklch(48% 0.165 295), oklch(74% 0.135 295))',
   '--j-syntax-string': 'light-dark(oklch(46% 0.125 155), oklch(74% 0.12 155))',
   '--j-syntax-number': 'light-dark(oklch(52% 0.145 50), oklch(76% 0.13 55))',
@@ -173,6 +199,22 @@ const FALLBACK_VARS = {
   '--j-ansi-bright-magenta': 'light-dark(oklch(57% 0.155 308), oklch(77% 0.135 308))',
   '--j-ansi-bright-cyan': 'light-dark(oklch(57% 0.12 196), oklch(78% 0.105 196))',
   '--j-ansi-bright-white': 'light-dark(oklch(96% 0.003 var(--j-hue-neutral)), oklch(96.5% 0.003 var(--j-hue-neutral)))',
+  '--j-ansi-0': 'var(--j-ansi-black)',
+  '--j-ansi-1': 'var(--j-ansi-red)',
+  '--j-ansi-2': 'var(--j-ansi-green)',
+  '--j-ansi-3': 'var(--j-ansi-yellow)',
+  '--j-ansi-4': 'var(--j-ansi-blue)',
+  '--j-ansi-5': 'var(--j-ansi-magenta)',
+  '--j-ansi-6': 'var(--j-ansi-cyan)',
+  '--j-ansi-7': 'var(--j-ansi-white)',
+  '--j-ansi-8': 'var(--j-ansi-bright-black)',
+  '--j-ansi-9': 'var(--j-ansi-bright-red)',
+  '--j-ansi-10': 'var(--j-ansi-bright-green)',
+  '--j-ansi-11': 'var(--j-ansi-bright-yellow)',
+  '--j-ansi-12': 'var(--j-ansi-bright-blue)',
+  '--j-ansi-13': 'var(--j-ansi-bright-magenta)',
+  '--j-ansi-14': 'var(--j-ansi-bright-cyan)',
+  '--j-ansi-15': 'var(--j-ansi-bright-white)',
 };
 
 /** @type {CanvasRenderingContext2D | null} */
@@ -597,7 +639,73 @@ export function resolveCssColor(cssValueOrVarName, root) {
 }
 
 /**
- * Read the 8-series categorical chart palette + grid/axis/tooltip chrome colors.
+ * Convert `#rrggbb` or `rgba(...)` output into the requested `'hex' | 'rgb'` string format.
+ * @param {string} resolved
+ * @param {'hex' | 'rgb'} [format='hex']
+ * @returns {string}
+ */
+function convertResolvedFormat(resolved, format = 'hex') {
+  if (format !== 'rgb') return resolved;
+  if (resolved.startsWith('#') && resolved.length === 7) {
+    const r = parseInt(resolved.slice(1, 3), 16);
+    const g = parseInt(resolved.slice(3, 5), 16);
+    const b = parseInt(resolved.slice(5, 7), 16);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+  return resolved;
+}
+
+/**
+ * Resolve any CSS design token (`'--j-bg'` or `'j-bg'`) to `'#rrggbb'` or `'rgb(r, g, b)'`,
+ * optionally forcing `'light'` or `'dark'` mode (`getToken('--j-bg', { mode: 'dark', format: 'hex' })`).
+ * @param {string} name
+ * @param {GetTokenOptions} [options]
+ * @returns {string}
+ */
+export function getToken(name, options = {}) {
+  const rawName = (name || '').trim();
+  if (!rawName) return options.format === 'rgb' ? 'rgb(0, 0, 0)' : '#000000';
+  const normalized =
+    rawName.startsWith('--') || rawName.includes('(') || rawName.startsWith('#')
+      ? rawName
+      : `--${rawName}`;
+  const format = options.format ?? 'hex';
+  const el = getRootEl(options.root);
+
+  if (options.mode === 'light' || options.mode === 'dark') {
+    const targetDark = options.mode === 'dark';
+    const expr = normalized.startsWith('--') ? `var(${normalized})` : normalized;
+
+    if (el && typeof document !== 'undefined' && typeof getComputedStyle === 'function') {
+      const hasLive =
+        !normalized.startsWith('--') ||
+        Boolean(getComputedStyle(el).getPropertyValue(normalized).trim());
+      if (hasLive) {
+        const probe = document.createElement('span');
+        probe.setAttribute('aria-hidden', 'true');
+        probe.setAttribute('data-theme', options.mode);
+        probe.style.cssText = `position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;visibility:hidden;color-scheme:${options.mode};`;
+        probe.style.color = expr;
+        if (probe.style.color) {
+          el.appendChild(probe);
+          const comp = getComputedStyle(probe).color;
+          probe.remove();
+          const parsedDom = parseDirectColor(comp);
+          if (parsedDom) return convertResolvedFormat(parsedDom, format);
+        }
+      }
+    }
+
+    const expanded = expandCssExpression(expr, el, targetDark);
+    const parsed = parseDirectColor(expanded);
+    if (parsed) return convertResolvedFormat(parsed, format);
+  }
+
+  return convertResolvedFormat(resolveCssColor(normalized, options.root), format);
+}
+
+/**
+ * Read the 8-series categorical chart palette + sequential/diverging ramps + grid/axis/tooltip chrome colors.
  * @param {HTMLElement} [root]
  * @returns {ChartPalette}
  */
@@ -612,6 +720,20 @@ export function getChartPalette(root) {
       resolveCssColor('--j-chart-6', root),
       resolveCssColor('--j-chart-7', root),
       resolveCssColor('--j-chart-8', root),
+    ],
+    sequential: [
+      resolveCssColor('--j-chart-seq-1', root),
+      resolveCssColor('--j-chart-seq-2', root),
+      resolveCssColor('--j-chart-seq-3', root),
+      resolveCssColor('--j-chart-seq-4', root),
+      resolveCssColor('--j-chart-seq-5', root),
+    ],
+    diverging: [
+      resolveCssColor('--j-chart-div-1', root),
+      resolveCssColor('--j-chart-div-2', root),
+      resolveCssColor('--j-chart-div-3', root),
+      resolveCssColor('--j-chart-div-4', root),
+      resolveCssColor('--j-chart-div-5', root),
     ],
     grid: resolveCssColor('--j-chart-grid', root),
     axis: resolveCssColor('--j-chart-axis', root),

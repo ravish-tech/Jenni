@@ -26,6 +26,7 @@ export const COMPONENT_CSS_DEPS = {
   select: ['control.css', 'select.css'],
   checkbox: ['choice.css', 'checkbox.css'],
   radio: ['choice.css', 'radio.css'],
+  'choice-grid': ['icon.css', 'choice-grid.css'],
   combobox: ['floating.css', 'control.css', 'combobox.css'],
   'date-picker': ['floating.css', 'control.css', 'date-picker.css'],
   'time-picker': ['floating.css', 'control.css', 'time-picker.css'],
@@ -110,6 +111,8 @@ const VUE_TO_CSS_SLUG = {
   Checkbox: 'checkbox',
   Radio: 'radio',
   RadioGroup: 'radio',
+  ChoiceGrid: 'choice-grid',
+  RadioCard: 'choice-grid',
   Switch: 'switch',
   Slider: 'slider',
   FileUpload: 'file-upload',
@@ -638,7 +641,9 @@ function parseVueSfc(filePath, vueIfaceCtx, reactIfaceMap) {
     group: path.basename(path.dirname(filePath)),
     css: {
       foundationImport: 'jenni-core/css/foundation.css',
+      foundationShorthand: 'jenni-core/css/foundation',
       componentImport: `jenni-core/css/${cssSlug}.css`,
+      shorthandImport: `jenni-core/css/${cssSlug}`,
       standaloneImport: `jenni-core/css/${cssSlug}.css`,
       requiresFoundation: true,
       sourceImports: ['jenni-core/tokens.css', 'jenni-core/base.css', ...rawDeps.map((d) => `jenni-core/components/${d}`)],
@@ -648,6 +653,7 @@ function parseVueSfc(filePath, vueIfaceCtx, reactIfaceMap) {
     props,
     events: emits,
     slots: slotList,
+    expose: exposed,
     exposed,
     vue: {
       name: vueName,
@@ -655,6 +661,7 @@ function parseVueSfc(filePath, vueIfaceCtx, reactIfaceMap) {
       models,
       events: emits,
       slots: slotList,
+      expose: exposed,
       exposed,
     },
     react: {
@@ -728,21 +735,64 @@ export function generateManifests() {
     cssImports: {
       fullBundle: 'jenni-core/css',
       foundationImport: 'jenni-core/css/foundation.css',
+      foundationShorthand: 'jenni-core/css/foundation',
       componentImportPattern: 'jenni-core/css/<slug>.css',
+      shorthandImportPattern: 'jenni-core/css/<slug>',
+      vueStyledEntry: 'jenni-vue/styled',
+      reactStyledEntry: 'jenni-react/styled',
       requiresFoundation: true,
-      note: 'Import jenni-core/css/foundation.css once (tokens + base reset) alongside any granular jenni-core/css/<slug>.css component stylesheets, or import jenni-core/css for the full bundle.',
+      note: 'Import jenni-core/css/foundation (or .css) once alongside granular jenni-core/css/<slug> stylesheets, import from jenni-vue/styled or jenni-react/styled for automatic per-component CSS tree-shaking, or import jenni-core/css for the full bundle.',
     },
     cssUsage: {
       fullBundle: "import 'jenni-core/css';",
-      granularFoundation: "import 'jenni-core/css/foundation.css';",
-      granularComponentPattern: "import 'jenni-core/css/<slug>.css';",
+      granularFoundation: "import 'jenni-core/css/foundation';",
+      granularComponentPattern: "import 'jenni-core/css/<slug>';",
+      autoStyledVue: "import { JButton, JDialog } from 'jenni-vue/styled';",
+      autoStyledReact: "import { Button, Dialog } from 'jenni-react/styled';",
       requiresFoundation: true,
-      note: "Pair 'jenni-core/css/foundation.css' with individual 'jenni-core/css/<slug>.css' imports.",
+      note: "Pair 'jenni-core/css/foundation' with individual 'jenni-core/css/<slug>' imports (extension optional), or import components from 'jenni-vue/styled' / 'jenni-react/styled'.",
+    },
+    aliases: {
+      vue: {
+        JDocumentTabs: 'JTabStrip',
+        JStatusItem: 'JStatusBarItem',
+        JGridItem: 'JCol',
+        JChoiceCard: 'JRadioCard',
+      },
+      react: {
+        DocumentTabs: 'TabStrip',
+        StatusItem: 'StatusBarItem',
+        GridItem: 'Col',
+        ChoiceCard: 'RadioCard',
+      },
     },
     composablesAndHooks: {
-      vue: ['useThemeTokens', 'useShortcut', 'useShortcuts', 'provideIcons', 'toast', 'dismissToast'],
-      react: ['useThemeTokens', 'useShortcut', 'useShortcuts', 'IconProvider', 'toast', 'dismissToast'],
+      vue: [
+        'provideJenni',
+        'useJenniConfig',
+        'useJenniTheme',
+        'useThemeTokens',
+        'useShortcut',
+        'useShortcuts',
+        'provideIcons',
+        'toast',
+        'dismissToast',
+        'getToken',
+      ],
+      react: [
+        'JenniProvider',
+        'useJenniConfig',
+        'useJenniTheme',
+        'useThemeTokens',
+        'useShortcut',
+        'useShortcuts',
+        'IconProvider',
+        'toast',
+        'dismissToast',
+        'getToken',
+      ],
       core: [
+        'getToken',
         'getThemeTokens',
         'getTerminalTheme',
         'getXtermTheme',
@@ -757,7 +807,9 @@ export function generateManifests() {
         'formatShortcut',
         'registerIcons',
         'resolveIcon',
+        'parseFontIcon',
         'createVirtualizer',
+        'formatGridDelimited',
       ],
     },
     componentCount: components.length,
@@ -770,9 +822,10 @@ export function generateManifests() {
 
   const json = JSON.stringify(manifest, null, 2) + '\n';
   fs.writeFileSync(path.join(ROOT, 'COMPONENT_MANIFEST.json'), json, 'utf8');
-  fs.writeFileSync(path.join(ROOT, 'packages/core/manifest.json'), json, 'utf8');
-  fs.writeFileSync(path.join(ROOT, 'packages/vue/manifest.json'), json, 'utf8');
-  fs.writeFileSync(path.join(ROOT, 'packages/react/manifest.json'), json, 'utf8');
+  for (const pkg of ['core', 'vue', 'react']) {
+    fs.writeFileSync(path.join(ROOT, `packages/${pkg}/manifest.json`), json, 'utf8');
+    fs.writeFileSync(path.join(ROOT, `packages/${pkg}/components.json`), json, 'utf8');
+  }
 
   // Emit bundled AGENTS.md + public web agent files (llms.txt, llms-full.txt, COMPONENT_MANIFEST.json)
   const skillMdPath = path.join(ROOT, '.agents/skills/jenni-ui/SKILL.md');
@@ -854,9 +907,171 @@ export function generateManifests() {
     fs.writeFileSync(path.join(ROOT, 'llms.txt'), llmsTxt, 'utf8');
     fs.writeFileSync(path.join(publicDir, 'llms.txt'), llmsTxt, 'utf8');
     fs.writeFileSync(path.join(publicDir, 'llms-full.txt'), llmsFullTxt, 'utf8');
+
+    const recipeViolations = validateRecipeProps(manifest, [
+      skillMdPath,
+      recipesMdPath,
+      path.join(ROOT, 'packages/vue/AGENTS.md'),
+    ]);
+    if (recipeViolations.length > 0) {
+      throw new Error(
+        `Recipe prop validation failed against manifest:\n  - ${recipeViolations.join('\n  - ')}`,
+      );
+    }
   }
 
   return manifest;
+}
+
+const GLOBAL_PASSTHROUGH_ATTRS = new Set([
+  'id',
+  'class',
+  'className',
+  'style',
+  'ref',
+  'key',
+  'is',
+  'slot',
+  'role',
+  'tabindex',
+  'tabIndex',
+  'title',
+  'type',
+  'name',
+  'placeholder',
+  'disabled',
+  'readonly',
+  'readOnly',
+  'required',
+  'autofocus',
+  'autoFocus',
+  'href',
+  'target',
+  'rel',
+  'alt',
+  'value',
+  'min',
+  'max',
+  'step',
+  'rows',
+  'cols',
+  'hidden',
+  'inert',
+]);
+
+function toCamel(kebab) {
+  return kebab.replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+}
+
+/**
+ * Validate that every prop passed on framework components inside fenced code blocks
+ * in documentation/recipe markdown files exists in `manifest`.
+ *
+ * @param {{ components: Array<any>, aliases?: { vue?: Record<string, string>, react?: Record<string, string> } }} manifest
+ * @param {string[]} filePaths
+ * @returns {string[]} list of human-readable violation strings (empty when valid)
+ */
+export function validateRecipeProps(manifest, filePaths) {
+  const vueMap = new Map();
+  const reactMap = new Map();
+  for (const comp of manifest.components) {
+    const vueProps = new Set(comp.props.map((p) => p.name));
+    for (const m of comp.models || []) {
+      if (m.modelProp) vueProps.add(m.modelProp);
+    }
+    vueMap.set(comp.vueName, vueProps);
+
+    const rProps = new Set((comp.react?.props || comp.props).map((p) => p.name));
+    reactMap.set(comp.reactName, rProps);
+  }
+  if (manifest.aliases?.vue) {
+    for (const [alias, target] of Object.entries(manifest.aliases.vue)) {
+      if (vueMap.has(target)) vueMap.set(alias, vueMap.get(target));
+    }
+  }
+  if (manifest.aliases?.react) {
+    for (const [alias, target] of Object.entries(manifest.aliases.react)) {
+      if (reactMap.has(target)) reactMap.set(alias, reactMap.get(target));
+    }
+  }
+
+  /** @type {string[]} */
+  const errors = [];
+
+  for (const fp of filePaths) {
+    if (!fs.existsSync(fp)) continue;
+    const rel = path.relative(ROOT, fp);
+    const md = fs.readFileSync(fp, 'utf8');
+
+    // Scan fenced code blocks (vue, html, tsx, jsx)
+    for (const blockMatch of md.matchAll(/```(vue|html|tsx|jsx)\b[^\n]*\n([\s\S]*?)```/g)) {
+      const lang = blockMatch[1];
+      const code = blockMatch[2]
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+      const isVue = lang === 'vue' || lang === 'html';
+
+      // Match opening PascalCase tags <JComp ...> or <Comp ...> (handling multi-line attributes while skipping `=>` and `>=` inside expressions)
+      const tagRe = /<([A-Z][A-Za-z0-9]*)\b((?:[^>"'{]|"[^"]*"|'[^']*'|`[^`]*`|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*?)\/?>/g;
+      for (const tm of code.matchAll(tagRe)) {
+        const tagName = tm[1];
+        const rawAttrs = tm[2] || '';
+        const allowed = isVue ? vueMap.get(tagName) : reactMap.get(tagName) ?? vueMap.get(tagName);
+        if (!allowed) continue;
+
+        // Strip quoted strings and `{...}` expressions before scanning attribute names
+        const stripped = rawAttrs
+          .replace(/"[^"]*"/g, '""')
+          .replace(/'[^']*'/g, "''")
+          .replace(/`[^`]*`/g, '``')
+          .replace(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, '{}');
+
+        const attrRe = /(?:^|\s)([:@v-]?[A-Za-z][A-Za-z0-9:._-]*)(?=\s*=|\s|$)/g;
+        for (const am of stripped.matchAll(attrRe)) {
+          const token = am[1];
+          if (!token) continue;
+          if (token.startsWith('@') || token.startsWith('v-on:')) continue;
+          if (
+            token === 'v-if' ||
+            token === 'v-else-if' ||
+            token === 'v-else' ||
+            token === 'v-for' ||
+            token === 'v-show' ||
+            token === 'v-bind' ||
+            token === 'v-slot'
+          ) {
+            continue;
+          }
+          if (token.startsWith('v-slot:')) continue;
+
+          let propName = token;
+          if (propName === 'v-model') {
+            propName = 'modelValue';
+          } else if (propName.startsWith('v-model:')) {
+            propName = propName.slice('v-model:'.length).split('.')[0];
+          } else if (propName.startsWith(':')) {
+            propName = propName.slice(1).split('.')[0];
+          } else if (propName.startsWith('v-bind:')) {
+            propName = propName.slice('v-bind:'.length).split('.')[0];
+          }
+
+          if (propName.startsWith('aria-') || propName.startsWith('data-')) continue;
+          if (!isVue && /^on[A-Z]/.test(propName)) continue;
+
+          const camel = toCamel(propName);
+          if (GLOBAL_PASSTHROUGH_ATTRS.has(propName) || GLOBAL_PASSTHROUGH_ATTRS.has(camel)) {
+            continue;
+          }
+
+          if (!allowed.has(propName) && !allowed.has(camel)) {
+            errors.push(`${rel}: unknown prop "${token}" on <${tagName}>`);
+          }
+        }
+      }
+    }
+  }
+
+  return errors;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

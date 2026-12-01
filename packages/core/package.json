@@ -1,6 +1,6 @@
 {
   "name": "jenni-core",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Jenni (pronounced 'yenni') core layer: OKLCH design tokens, spatial layout, @layer component CSS, and delegated WAI-ARIA behaviors. Built in loving memory of Jenni.",
   "license": "Apache-2.0",
   "author": "Ravish Kumar",
@@ -35,6 +35,7 @@
     "dist",
     "src",
     "manifest.json",
+    "components.json",
     "AGENTS.md",
     "README.md",
     "LICENSE"
@@ -46,14 +47,36 @@
       "default": "./dist/index.js"
     },
     "./manifest.json": "./manifest.json",
+    "./components.json": "./components.json",
     "./AGENTS.md": "./AGENTS.md",
-    "./css": "./src/index.css",
-    "./css/*": "./dist/css/*",
-    "./dist/jenni.css": "./dist/jenni.css",
+    "./css": {
+      "types": "./dist/css.d.ts",
+      "default": "./src/index.css"
+    },
+    "./css/*": {
+      "types": "./dist/css.d.ts",
+      "default": [
+        "./dist/css/*",
+        "./dist/css/*.css"
+      ]
+    },
+    "./dist/jenni.css": {
+      "types": "./dist/css.d.ts",
+      "default": "./dist/jenni.css"
+    },
     "./dist/jenni.iife.js": "./dist/jenni.iife.js",
-    "./tokens.css": "./src/tokens.css",
-    "./base.css": "./src/base.css",
-    "./components/*.css": "./src/components/*.css",
+    "./tokens.css": {
+      "types": "./dist/css.d.ts",
+      "default": "./src/tokens.css"
+    },
+    "./base.css": {
+      "types": "./dist/css.d.ts",
+      "default": "./src/base.css"
+    },
+    "./components/*.css": {
+      "types": "./dist/css.d.ts",
+      "default": "./src/components/*.css"
+    },
     "./components/*": "./src/components/*",
     "./behaviors/*.js": {
       "types": "./dist/behaviors/*.d.ts",

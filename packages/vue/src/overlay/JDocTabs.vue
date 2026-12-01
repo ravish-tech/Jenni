@@ -47,6 +47,7 @@ export interface JDocTabsProps {
   addable?: boolean;
   reorderable?: boolean;
   middleClickClose?: boolean;
+  shortcuts?: boolean;
   showOverflowMenu?: boolean;
   /** Suppress the automatic trailing dirty dot and `×` close button when rendering custom `#tab` content. */
   hideTabTail?: boolean;
@@ -81,6 +82,7 @@ const props = withDefaults(defineProps<JDocTabsProps>(), {
   addable: false,
   reorderable: false,
   middleClickClose: true,
+  shortcuts: false,
   showOverflowMenu: true,
   hideTabTail: false,
   ariaLabel: 'Open documents',
@@ -150,6 +152,83 @@ function isTabClosable(tab: DocTabItem): boolean {
 function hasUpdateTabsListener(): boolean {
   const vnodeProps = instance?.vnode.props;
   return Boolean(vnodeProps && ('onUpdate:tabs' in vnodeProps || 'onUpdateTabs' in vnodeProps));
+}
+
+function hasCloseListener(): boolean {
+  const vnodeProps = instance?.vnode.props;
+  return Boolean(vnodeProps && ('onClose' in vnodeProps || 'onTabClose' in vnodeProps));
+}
+
+function cycleActiveTab(delta: 1 | -1) {
+  const enabled = props.tabs.filter((t) => !t.disabled);
+  if (enabled.length === 0) return;
+  const curIdx = enabled.findIndex((t) => t.id === activeId.value);
+  const nextIdx =
+    curIdx < 0
+      ? delta > 0
+        ? 0
+        : enabled.length - 1
+      : (curIdx + delta + enabled.length) % enabled.length;
+  const nextTab = enabled[nextIdx];
+  if (nextTab) {
+    selectTabById(nextTab.id);
+  }
+}
+
+function handleShortcutKeyDown(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) return false;
+  if (event.ctrlKey && !event.altKey && !event.metaKey && event.key === 'Tab') {
+    if (props.tabs.length === 0) return false;
+    event.preventDefault();
+    cycleActiveTab(event.shiftKey ? -1 : 1);
+    return true;
+  }
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.key === 'w' || event.key === 'W')
+  ) {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return false;
+    }
+    const activeTab = props.tabs.find((t) => t.id === activeId.value);
+    if (!activeTab || !isTabClosable(activeTab)) return false;
+    event.preventDefault();
+    if (hasCloseListener() || !hasUpdateTabsListener()) {
+      emit('close', activeTab.id, activeTab);
+    } else {
+      handleTabClose(activeTab);
+    }
+    return true;
+  }
+  return false;
+}
+
+function onRootKeyDown(event: KeyboardEvent) {
+  handleShortcutKeyDown(event);
+}
+
+let stopWindowShortcuts: (() => void) | null = null;
+
+function onWindowKeyDown(event: KeyboardEvent) {
+  if (!props.shortcuts || event.defaultPrevented) return;
+  const root = rootRef.value;
+  if (!root || !root.isConnected) return;
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+  const openDialog = activeEl?.closest?.('dialog[open]');
+  if (openDialog && !openDialog.contains(root)) return;
+  handleShortcutKeyDown(event);
+}
+
+function syncWindowShortcuts() {
+  stopWindowShortcuts?.();
+  stopWindowShortcuts = null;
+  if (props.shortcuts && typeof window !== 'undefined') {
+    window.addEventListener('keydown', onWindowKeyDown);
+    stopWindowShortcuts = () => window.removeEventListener('keydown', onWindowKeyDown);
+  }
 }
 
 function selectTabById(id: string) {
@@ -258,7 +337,13 @@ function setupOverflowMenu() {
 onMounted(() => {
   setupDocTabs();
   setupOverflowMenu();
+  syncWindowShortcuts();
 });
+
+watch(
+  () => props.shortcuts,
+  () => syncWindowShortcuts(),
+);
 
 watch(
   () => [props.reorderable, props.middleClickClose],
@@ -286,6 +371,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  stopWindowShortcuts?.();
   stopOverflowMenu?.();
   ctrl?.destroy();
 });
@@ -339,6 +425,7 @@ defineExpose({
     :data-variant="variant === 'workbench' ? undefined : variant"
     :data-size="size === 'md' ? undefined : size"
     :data-reorderable="reorderable ? '' : undefined"
+    @keydown="onRootKeyDown"
   >
     <div
       class="j-doc-tabs__scroller"

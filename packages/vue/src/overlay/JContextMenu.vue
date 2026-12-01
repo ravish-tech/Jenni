@@ -7,6 +7,7 @@ import {
   type ContextMenuController,
   type ContextMenuEventLike,
   type ContextMenuOpenAtOptions,
+  type ContextMenuOpenDetail,
   type ContextMenuOpenForOptions,
 } from 'jenni-core/behaviors/context-menu.js';
 
@@ -23,7 +24,10 @@ const props = withDefaults(
 );
 
 const open = defineModel<boolean>('open', { default: false });
-const emit = defineEmits<{ select: [event: CustomEvent] }>();
+const emit = defineEmits<{
+  select: [event: CustomEvent];
+  open: [detail: ContextMenuOpenDetail];
+}>();
 const slots = useSlots();
 const id = useId();
 const targetWrap = ref<HTMLElement | null>(null);
@@ -74,6 +78,10 @@ function onSelect(e: Event) {
   emit('select', e as CustomEvent);
 }
 
+function onOpen(e: Event) {
+  emit('open', (e as CustomEvent<ContextMenuOpenDetail>).detail);
+}
+
 function setup() {
   ctrl?.destroy();
   ctrl = null;
@@ -92,6 +100,7 @@ function setup() {
 onMounted(() => {
   setup();
   menuEl.value?.addEventListener('j-select', onSelect);
+  menuEl.value?.addEventListener('j-open', onOpen);
 });
 
 watch(() => [props.loop, props.disabled, props.target], setup);
@@ -101,6 +110,7 @@ watch(open, (v) => {
 
 onBeforeUnmount(() => {
   menuEl.value?.removeEventListener('j-select', onSelect);
+  menuEl.value?.removeEventListener('j-open', onOpen);
   ctrl?.destroy();
   ctrl = null;
 });

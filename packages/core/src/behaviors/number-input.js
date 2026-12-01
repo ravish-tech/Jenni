@@ -14,18 +14,17 @@ function decimalsOf(n) {
 }
 
 /**
- * Clamp and round a numeric value to precision.
+ * Clamp a numeric value to optional `[min, max]` bounds without rounding typed decimals to `step`.
  * @param {number} value
  * @param {{ min?: number, max?: number, step?: number }} [opts]
  * @returns {number}
  */
 export function clampNumberValue(value, opts = {}) {
-  const { min, max, step = 1 } = opts;
+  const { min, max } = opts;
   let next = value;
   if (typeof min === 'number' && Number.isFinite(min)) next = Math.max(min, next);
   if (typeof max === 'number' && Number.isFinite(max)) next = Math.min(max, next);
-  const precision = Math.max(decimalsOf(step), decimalsOf(min ?? 0));
-  return Number(next.toFixed(Math.min(precision, 12)));
+  return next;
 }
 
 /**

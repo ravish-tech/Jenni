@@ -3,6 +3,7 @@
 // teleported to <body> by default.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from 'vue';
 import { createDrawer } from 'jenni-core/behaviors/drawer.js';
+import { resolveTeleportTarget, useJenniConfig } from '../composables/useJenni';
 import type { DrawerSide, DrawerSize } from './types';
 
 defineOptions({ inheritAttrs: false });
@@ -26,28 +27,24 @@ const props = withDefaults(
     /** Teleport <dialog> to `<body>` (or a selector / element); pass `false` to keep inline. */
     teleport?: boolean | string | HTMLElement;
   }>(),
-  { side: 'right', size: 'md', closable: true, dismissible: true, teleport: true },
+  { side: 'right', size: 'md', closable: true, dismissible: true, teleport: undefined },
 );
 
 const open = defineModel<boolean>('open', { default: false });
 const emit = defineEmits<{ close: [] }>();
 const slots = useSlots();
+const jenniConfig = useJenniConfig();
 const id = useId();
 const titleId = `${id}-title`;
 const descId = `${id}-desc`;
 const el = ref<HTMLDialogElement | null>(null);
 let stopDismiss: (() => void) | null = null;
 
-const teleportTo = computed(() =>
-  typeof props.teleport === 'string' ||
-  (typeof HTMLElement !== 'undefined' && props.teleport instanceof HTMLElement)
-    ? props.teleport
-    : 'body',
+const teleportTarget = computed(() =>
+  resolveTeleportTarget(props.teleport, 'body', jenniConfig),
 );
-
-const teleportDisabled = computed(
-  () => props.teleport === false || typeof document === 'undefined',
-);
+const teleportTo = computed(() => teleportTarget.value || 'body');
+const teleportDisabled = computed(() => !teleportTarget.value);
 
 function show() {
   open.value = true;

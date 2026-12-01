@@ -69,6 +69,18 @@ export interface SegmentedOption {
   disabled?: boolean;
 }
 
+export type ChoiceCardLayout = 'horizontal' | 'vertical';
+export type ChoiceGridCols = 1 | 2 | 3 | 4 | '1' | '2' | '3' | '4' | 'auto';
+
+export interface ChoiceCardOption {
+  value: string | number;
+  label: string;
+  description?: string;
+  icon?: string;
+  addon?: string;
+  disabled?: boolean;
+}
+
 /** md is the default and is expressed by omitting data-size. */
 export const sizeAttr = (size?: Size) => (size && size !== 'md' ? size : undefined);
 
@@ -135,6 +147,22 @@ export interface ToggleGroupContext {
   disabled: ComputedRef<boolean>;
 }
 export const ToggleGroupKey: InjectionKey<ToggleGroupContext> = Symbol('JToggleGroup');
+
+/* ---- Choice grid context (JChoiceGrid → JRadioCard) ---- */
+export interface ChoiceGridContext {
+  multiple: ComputedRef<boolean>;
+  isSelected: (value: string | number) => boolean;
+  select: (value: string | number) => void;
+  registerValue?: (value: string | number) => void;
+  name: ComputedRef<string | undefined>;
+  size: ComputedRef<Size | undefined>;
+  tone: ComputedRef<Tone | undefined>;
+  layout: ComputedRef<ChoiceCardLayout | undefined>;
+  indicator: ComputedRef<boolean>;
+  disabled: ComputedRef<boolean>;
+  invalid: ComputedRef<boolean>;
+}
+export const ChoiceGridKey: InjectionKey<ChoiceGridContext> = Symbol('JChoiceGrid');
 
 /** Split class/style (for a wrapper) from the rest (for the native control). */
 export function splitAttrs(attrs: Record<string, unknown>) {

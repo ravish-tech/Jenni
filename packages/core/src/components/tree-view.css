@@ -206,6 +206,10 @@
       inline-size: var(--_icon);
       block-size: var(--_icon);
     }
+
+    & > .j-icon:not([data-size]) {
+      --_size: var(--j-icon-size, var(--_icon));
+    }
   }
 
   :where(.j-tree__item[aria-expanded="true"]) > :where(.j-tree__icon) {
@@ -294,5 +298,68 @@
     :where(.j-tree[data-guides] .j-tree__node:hover) > :where(.j-tree__group) {
       border-inline-start-color: var(--j-border-strong);
     }
+  }
+
+  /* ---- Lazy Load Error & Retry Row ---- */
+  :where(.j-tree__error) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--j-space-2);
+    min-block-size: var(--_row-h);
+    padding-inline: var(--_px);
+    padding-block: 2px;
+    border-radius: var(--_radius);
+    background-color: color-mix(in oklch, var(--j-danger-soft) 55%, transparent);
+    color: var(--j-danger-soft-fg);
+    font-size: var(--j-text-xs);
+    line-height: var(--j-leading-tight);
+    list-style: none;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--j-ring);
+    }
+  }
+
+  :where(.j-tree__error-text) {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.j-tree__retry) {
+    appearance: none;
+    flex: none;
+    padding: 2px var(--j-space-2);
+    border: 1px solid color-mix(in oklch, var(--j-danger) 35%, var(--j-border));
+    border-radius: var(--j-radius-xs);
+    background-color: var(--j-surface-1);
+    color: var(--j-fg);
+    font-family: inherit;
+    font-size: var(--j-text-xs);
+    font-weight: var(--j-weight-medium);
+    line-height: 1.25;
+    cursor: pointer;
+    transition:
+      background-color var(--j-duration-fast) var(--j-ease-out),
+      border-color var(--j-duration-fast) var(--j-ease-out);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--j-surface-2);
+      }
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--j-ring);
+    }
+  }
+
+  :where(.j-tree[data-virtual]) {
+    gap: 0;
   }
 }

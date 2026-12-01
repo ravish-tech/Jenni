@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, useAttrs } from 'vue';
+import JIcon from '../display/JIcon.vue';
 import { ButtonGroupKey, sizeAttr, type ButtonVariant, type Size, type Tone } from './types';
 
 defineOptions({ inheritAttrs: false });
@@ -9,6 +10,8 @@ const props = withDefaults(
     variant?: ButtonVariant;
     size?: Size;
     tone?: Tone;
+    /** Leading icon name resolved via JIcon / icon registry. */
+    icon?: string;
     loading?: boolean;
     disabled?: boolean;
     iconOnly?: boolean;
@@ -59,13 +62,14 @@ function onClick(e: MouseEvent) {
     :data-variant="variant && variant !== 'solid' ? variant : undefined"
     :data-size="sizeAttr(size)"
     :data-tone="tone"
-    :data-loading="loading || undefined"
-    :data-icon-only="iconOnly || undefined"
-    :data-full-width="fullWidth || undefined"
+    :data-loading="loading ? '' : undefined"
+    :data-icon-only="iconOnly ? '' : undefined"
+    :data-full-width="fullWidth ? '' : undefined"
     :data-default-action="props.default ? '' : undefined"
     v-bind="passthrough"
     @click="onClick"
   >
+    <JIcon v-if="icon" :name="icon" />
     <slot />
   </component>
 </template>

@@ -128,6 +128,20 @@
     margin-block-start: auto;
   }
 
+  /* Default unsized controls inside non-lg toolbars to compact sm metrics */
+  :where(.j-toolbar:not([data-size="lg"]))
+    :where(.j-button:not([data-size]), .j-toggle:not([data-size])) {
+    --_h: var(--j-control-sm);
+    --_px: calc(var(--j-space-2) + 2px);
+    --_fs: var(--j-text-sm);
+    --_icon: 16px;
+    --_radius: var(--j-button-radius, var(--j-radius-sm));
+    gap: var(--j-space-1);
+  }
+  :where(.j-toolbar:not([data-size="lg"])) :where(.j-toggle:not([data-size])) {
+    --_radius: var(--j-toggle-radius, var(--j-radius-sm));
+  }
+
   /* Groups, separators, spacers */
   :where(.j-toolbar__group) {
     display: inline-flex;
@@ -137,6 +151,42 @@
   }
   :where(.j-toolbar[data-orientation="vertical"]) :where(.j-toolbar__group) {
     flex-direction: column;
+  }
+
+  /* Automatic 1px × 16px separator between adjacent groups when no manual .j-toolbar__separator sits between them */
+  :where(.j-toolbar:not([data-orientation="vertical"]))
+    :where(.j-toolbar__group + .j-toolbar__group:not([data-overflow-hidden])) {
+    position: relative;
+    margin-inline-start: calc(var(--j-space-1) + 1px);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: calc((var(--j-gap-related) + var(--j-space-1)) * -0.5 - 0.5px);
+      inset-block-start: 50%;
+      transform: translateY(-50%);
+      inline-size: 1px;
+      block-size: 16px;
+      background-color: var(--j-border);
+      pointer-events: none;
+    }
+  }
+  :where(.j-toolbar[data-orientation="vertical"])
+    :where(.j-toolbar__group + .j-toolbar__group:not([data-overflow-hidden])) {
+    position: relative;
+    margin-block-start: calc(var(--j-space-1) + 1px);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc((var(--j-gap-related) + var(--j-space-1)) * -0.5 - 0.5px);
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      inline-size: 16px;
+      block-size: 1px;
+      background-color: var(--j-border);
+      pointer-events: none;
+    }
   }
 
   :where(.j-toolbar__separator) {
@@ -158,5 +208,112 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     min-block-size: 0;
+  }
+
+  /* Responsive overflow ("More" … menu) */
+  :where(.j-toolbar[data-overflow]:not([data-orientation="vertical"]):not([data-wrap])) {
+    overflow: hidden;
+  }
+
+  :where(.j-toolbar [data-overflow-hidden]) {
+    display: none;
+  }
+
+  :where(.j-toolbar__overflow) {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  :where(.j-toolbar__more-btn) {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--j-control-sm);
+    block-size: var(--j-control-sm);
+    padding: 0;
+    border: 0;
+    border-radius: var(--j-radius-sm);
+    background: transparent;
+    color: var(--j-fg-muted);
+    cursor: pointer;
+    transition:
+      background-color var(--j-duration-fast) var(--j-ease-out),
+      color var(--j-duration-fast) var(--j-ease-out);
+
+    & > svg {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--j-surface-2);
+        color: var(--j-fg);
+      }
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--j-ring);
+    }
+  }
+
+  :where(.j-toolbar__overflow-menu) {
+    margin: 0;
+    padding: var(--j-space-1);
+    min-inline-size: 160px;
+    flex-direction: column;
+    gap: 2px;
+    border: 1px solid var(--j-border);
+    border-radius: var(--j-radius-md);
+    background-color: var(--j-surface-1);
+    color: var(--j-fg);
+    box-shadow: var(--j-shadow-md);
+    font-size: var(--j-text-sm);
+
+    &:popover-open {
+      display: flex;
+    }
+  }
+
+  :where(.j-toolbar__overflow-item) {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: var(--j-space-2);
+    inline-size: 100%;
+    padding: var(--j-space-1-5) var(--j-space-2-5, 10px);
+    border: 0;
+    border-radius: var(--j-radius-sm);
+    background: transparent;
+    color: var(--j-fg);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    & > svg {
+      inline-size: 15px;
+      block-size: 15px;
+      flex-shrink: 0;
+      color: var(--j-fg-muted);
+    }
+
+    &:hover:not(:disabled, [aria-disabled="true"]),
+    &:focus-visible {
+      outline: none;
+      background-color: var(--j-surface-2);
+    }
+
+    &:is(:disabled, [aria-disabled="true"]) {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   }
 }

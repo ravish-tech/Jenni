@@ -7,6 +7,7 @@ import type {
   ReactNode,
 } from 'react';
 import { Icon } from '../display/Icon';
+import { Tooltip } from '../overlay/Tooltip';
 import { attr, cx, type LayoutTone } from './types';
 
 export type StatusBarVariant = 'subtle' | 'contrast' | 'accent';
@@ -22,6 +23,7 @@ type StatusBarOwnProps<T extends ElementType> = {
   textSize?: StatusBarTextSize;
   mono?: boolean;
   border?: StatusBarBorder;
+  separators?: boolean;
   ariaLabel?: string;
   role?: AriaRole;
   style?: CSSProperties;
@@ -44,6 +46,7 @@ export function StatusBar<T extends ElementType = 'div'>({
   textSize = 'xs',
   mono = false,
   border = 'top',
+  separators = true,
   ariaLabel,
   'aria-label': ariaLabelAttr,
   role = 'region',
@@ -75,6 +78,7 @@ export function StatusBar<T extends ElementType = 'div'>({
       data-text={attr(textSize, 'xs')}
       data-mono={mono ? '' : undefined}
       data-border={attr(border, 'top')}
+      data-separators={separators === false ? 'false' : undefined}
       style={mergedStyle}
     >
       {startNode != null && (
@@ -104,6 +108,7 @@ type StatusBarItemOwnProps<T extends ElementType> = {
   interactive?: boolean;
   href?: string;
   title?: string;
+  tooltip?: ReactNode;
   disabled?: boolean;
   /** Render a trailing vertical separator rule after this item. */
   separator?: boolean;
@@ -121,6 +126,7 @@ export function StatusBarItem<T extends ElementType = 'span'>({
   interactive,
   href,
   title,
+  tooltip,
   disabled,
   separator,
   className,
@@ -130,7 +136,7 @@ export function StatusBarItem<T extends ElementType = 'span'>({
   const Tag: ElementType = as ?? (href ? 'a' : interactive ? 'button' : 'span');
   const isButton = Tag === 'button';
 
-  const node = (
+  const coreNode = (
     <Tag
       {...rest}
       type={isButton ? 'button' : undefined}
@@ -143,10 +149,12 @@ export function StatusBarItem<T extends ElementType = 'span'>({
       data-interactive={interactive && !isButton && !href ? '' : undefined}
     >
       {dot && <span className="j-statusbar__dot" aria-hidden="true" />}
-      {typeof icon === 'string' ? <Icon name={icon} size="xs" /> : icon}
+      {typeof icon === 'string' ? <Icon name={icon} /> : icon}
       {children}
     </Tag>
   );
+
+  const node = tooltip != null ? <Tooltip content={tooltip}>{coreNode}</Tooltip> : coreNode;
 
   if (!separator) return node;
 
@@ -157,6 +165,9 @@ export function StatusBarItem<T extends ElementType = 'span'>({
     </>
   );
 }
+
+export const StatusItem = StatusBarItem;
+export type StatusItemProps<T extends ElementType = 'span'> = StatusBarItemProps<T>;
 
 export interface StatusBarSeparatorProps extends ComponentProps<'span'> {}
 

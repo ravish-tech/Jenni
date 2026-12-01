@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import JIcon from '../display/JIcon.vue';
 import type { JListItemProps } from './types';
 
 const props = withDefaults(defineProps<JListItemProps>(), {
@@ -27,8 +28,10 @@ const ariaCurrent = computed(() => {
     :data-interactive="interactive ? '' : undefined"
     :data-tone="tone"
   >
-    <span v-if="$slots.leading" class="j-list-item__leading">
-      <slot name="leading" />
+    <span v-if="$slots.leading || icon" class="j-list-item__leading">
+      <slot name="leading">
+        <JIcon v-if="icon" :name="icon" />
+      </slot>
     </span>
     <span class="j-list-item__body">
       <slot>

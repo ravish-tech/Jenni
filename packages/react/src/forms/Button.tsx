@@ -1,10 +1,13 @@
 import { use, type ComponentProps, type MouseEvent } from 'react';
+import { Icon } from '../display/Icon';
 import { ButtonGroupContext, cx, flag, sizeAttr, type ButtonVariant, type Size, type Tone } from './types';
 
 export interface ButtonProps extends ComponentProps<'button'> {
   variant?: ButtonVariant;
   size?: Size;
   tone?: Tone;
+  /** Leading icon name resolved via Icon / icon registry. */
+  icon?: string;
   loading?: boolean;
   iconOnly?: boolean;
   fullWidth?: boolean;
@@ -16,6 +19,7 @@ export function Button({
   variant,
   size,
   tone,
+  icon,
   loading,
   iconOnly,
   fullWidth,
@@ -24,6 +28,7 @@ export function Button({
   type = 'button',
   className,
   onClick,
+  children,
   ...rest
 }: ButtonProps) {
   const group = use(ButtonGroupContext);
@@ -50,7 +55,10 @@ export function Button({
       data-default-action={flag(isDefault)}
       onClick={handleClick}
       {...rest}
-    />
+    >
+      {icon ? <Icon name={icon} /> : null}
+      {children}
+    </button>
   );
 }
 

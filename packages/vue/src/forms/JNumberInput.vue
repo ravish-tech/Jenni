@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useAttrs, useTemplateRef, watch } from 'vue';
 import { clampNumberValue, stepNumberValue } from 'jenni-core/behaviors/number-input.js';
 import { sizeAttr, splitAttrs, useFieldAttrs, type Size, type Tone } from './types';
 
 defineOptions({ inheritAttrs: false });
 
-const model = defineModel<number | null>({ default: null });
 const props = withDefaults(
   defineProps<{
+    modelValue?: number | null;
+    defaultValue?: number | null;
     min?: number;
     max?: number;
     step?: number;
@@ -21,8 +22,11 @@ const props = withDefaults(
     invalid?: boolean;
     readonly?: boolean;
   }>(),
-  { step: 1, controls: 'end' },
+  { modelValue: undefined, defaultValue: null, step: 1, controls: 'end' },
 );
+const emit = defineEmits<{
+  'update:modelValue': [value: number | null];
+}>();
 defineSlots<{ prefix?(): unknown; suffix?(): unknown }>();
 
 const attrs = useAttrs();
@@ -30,36 +34,59 @@ const field = useFieldAttrs(() => props.invalid);
 const parts = computed(() => splitAttrs(attrs));
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl');
 
-const draft = ref(model.value != null && Number.isFinite(model.value) ? String(model.value) : '');
+const internalValue = ref<number | null>(props.defaultValue ?? null);
+const isControlled = computed(() => props.modelValue !== undefined);
+const current = computed<number | null>(() =>
+  isControlled.value ? (props.modelValue ?? null) : internalValue.value,
+);
+
+function formatModel(val: number | null | undefined): string {
+  return val != null && Number.isFinite(val) ? String(val) : '';
+}
+
+const draft = ref(formatModel(current.value));
 const focused = ref(false);
 
-watch(
-  () => model.value,
-  (val) => {
-    if (!focused.value) {
-      draft.value = val != null && Number.isFinite(val) ? String(val) : '';
-    }
-  },
-);
+watch(current, (val) => {
+  if (!focused.value) {
+    draft.value = formatModel(val);
+  }
+});
 
 const isDisabled = computed(() => !!(props.disabled || field.value.disabled));
 const isInvalid = computed(() => !!(props.invalid || field.value['aria-invalid']));
 const atMin = computed(
-  () => props.min !== undefined && model.value != null && Number.isFinite(model.value) && model.value <= props.min,
+  () => props.min !== undefined && current.value != null && Number.isFinite(current.value) && current.value <= props.min,
 );
 const atMax = computed(
-  () => props.max !== undefined && model.value != null && Number.isFinite(model.value) && model.value >= props.max,
+  () => props.max !== undefined && current.value != null && Number.isFinite(current.value) && current.value >= props.max,
 );
+
+function commitValue(next: number | null) {
+  if (!isControlled.value) {
+    internalValue.value = next;
+  }
+  emit('update:modelValue', next);
+}
+
+function syncDraftFromModelAfterFlush() {
+  void nextTick(() => {
+    if (!focused.value) {
+      draft.value = formatModel(current.value);
+    }
+  });
+}
 
 function applyStep(delta: number) {
   if (isDisabled.value || props.readonly) return;
-  const next = stepNumberValue(model.value, delta, {
+  const next = stepNumberValue(current.value, delta, {
     min: props.min,
     max: props.max,
     step: props.step,
   });
-  model.value = next;
+  commitValue(next);
   draft.value = String(next);
+  syncDraftFromModelAfterFlush();
 }
 
 function onStepClick(dir: -1 | 1, e: MouseEvent) {
@@ -73,12 +100,12 @@ function onInput(e: Event) {
   draft.value = raw;
   const trimmed = raw.trim();
   if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
-    if (trimmed === '') model.value = null;
+    if (trimmed === '') commitValue(null);
     return;
   }
   const parsed = Number(trimmed);
   if (Number.isFinite(parsed)) {
-    model.value = parsed;
+    commitValue(parsed);
   }
 }
 
@@ -93,23 +120,24 @@ function onKeydown(e: KeyboardEvent) {
 function onBlur() {
   focused.value = false;
   const trimmed = draft.value.trim();
-  if (!trimmed || trimmed === '-' || trimmed === '.') {
-    model.value = null;
+  if (!trimmed || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
+    commitValue(null);
     draft.value = '';
+    syncDraftFromModelAfterFlush();
     return;
   }
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed)) {
-    draft.value = model.value != null ? String(model.value) : '';
+    draft.value = formatModel(current.value);
     return;
   }
   const clamped = clampNumberValue(parsed, {
     min: props.min,
     max: props.max,
-    step: props.step,
   });
-  model.value = clamped;
+  commitValue(clamped);
   draft.value = String(clamped);
+  syncDraftFromModelAfterFlush();
 }
 
 defineExpose({ focus: () => inputEl.value?.focus(), input: inputEl });
@@ -154,7 +182,7 @@ defineExpose({ focus: () => inputEl.value?.focus(), input: inputEl });
       :readonly="readonly || undefined"
       :aria-valuemin="min"
       :aria-valuemax="max"
-      :aria-valuenow="model ?? undefined"
+      :aria-valuenow="current ?? undefined"
       v-bind="{ ...field, ...parts.control, disabled: isDisabled || undefined }"
       @focus="focused = true"
       @input="onInput"

@@ -21,6 +21,9 @@
  * @property {number | ((index: number) => number)} [itemHeight]
  * @property {number | (() => number)} [estimateHeight]
  * @property {number} [overscan]
+ * @property {boolean | 'smooth'} [followOutput]
+ * @property {boolean} [stickToBottom]
+ * @property {number} [followThreshold]
  * @property {(state: VirtualizerState) => void} [onChange]
  */
 
@@ -30,6 +33,8 @@
  * @property {(el: HTMLElement | null | undefined, index: number) => void} measureElement
  * @property {(index: number, align?: VirtualScrollAlign, behavior?: ScrollBehavior) => void} scrollToIndex
  * @property {(offset: number, behavior?: ScrollBehavior) => void} scrollToOffset
+ * @property {(behavior?: ScrollBehavior) => void} scrollToBottom
+ * @property {() => boolean} isAtBottom
  * @property {() => number} getTotalHeight
  * @property {() => VirtualizerState} getState
  * @property {(clearCache?: boolean) => void} refresh
@@ -61,8 +66,22 @@ export function createVirtualizer(viewportEl, options) {
   /** @type {number | (() => number) | undefined} */
   let estimateHeightOpt = options.estimateHeight;
   let overscan = Math.max(0, Math.floor(options.overscan ?? 6));
+  /** @type {boolean | 'smooth' | undefined} */
+  let followOutputOpt = options.followOutput;
+  /** @type {boolean | undefined} */
+  let stickToBottomOpt = options.stickToBottom;
+  let followThreshold = Math.max(0, Number(options.followThreshold ?? 24) || 0);
   /** @type {((state: VirtualizerState) => void) | undefined} */
   let onChange = options.onChange;
+
+  const isFollowEnabled = () => Boolean(followOutputOpt || stickToBottomOpt);
+  /** @returns {ScrollBehavior} */
+  const getFollowBehavior = () => (followOutputOpt === 'smooth' ? 'smooth' : 'auto');
+
+  let pinnedToBottom = isFollowEnabled();
+  /** @type {number | null} */
+  let autoScrollingTarget = null;
+  let lastScrollTop = Math.max(0, viewportEl.scrollTop || 0);
 
   let destroyed = false;
   let emitting = false;
@@ -318,7 +337,13 @@ export function createVirtualizer(viewportEl, options) {
     measureQueued = true;
     queueMicrotask(() => {
       measureQueued = false;
-      if (!destroyed) emitState(false);
+      if (destroyed) return;
+      const prevTotal = lastState.totalHeight;
+      const nextTotal = getTotalHeight();
+      if (nextTotal > prevTotal + 0.25 && followBottomIfPinned()) {
+        return;
+      }
+      emitState(false);
     });
   };
 
@@ -357,6 +382,12 @@ export function createVirtualizer(viewportEl, options) {
             if (roRaf !== null) cancelAnimationFrame(roRaf);
             roRaf = requestAnimationFrame(() => {
               roRaf = null;
+              if (destroyed) return;
+              const prevTotal = lastState.totalHeight;
+              const nextTotal = getTotalHeight();
+              if (nextTotal > prevTotal + 0.25 && followBottomIfPinned()) {
+                return;
+              }
               emitState(false);
             });
           }
@@ -371,6 +402,8 @@ export function createVirtualizer(viewportEl, options) {
           if (roRaf !== null) cancelAnimationFrame(roRaf);
           roRaf = requestAnimationFrame(() => {
             roRaf = null;
+            if (destroyed) return;
+            if (followBottomIfPinned()) return;
             emitState(false);
           });
         })
@@ -380,6 +413,22 @@ export function createVirtualizer(viewportEl, options) {
 
   const onScroll = () => {
     if (destroyed) return;
+    const curTop = Math.max(0, viewportEl.scrollTop || 0);
+    if (isFollowEnabled()) {
+      if (isAtBottom()) {
+        pinnedToBottom = true;
+        autoScrollingTarget = null;
+      } else if (autoScrollingTarget !== null && curTop >= lastScrollTop - 0.5) {
+        pinnedToBottom = true;
+      } else {
+        autoScrollingTarget = null;
+        pinnedToBottom = false;
+      }
+    } else {
+      pinnedToBottom = false;
+      autoScrollingTarget = null;
+    }
+    lastScrollTop = curTop;
     emitState(false);
   };
 
@@ -443,6 +492,16 @@ export function createVirtualizer(viewportEl, options) {
   };
 
   /**
+   * @returns {boolean}
+   */
+  const isAtBottom = () => {
+    const totalH = getTotalHeight();
+    const vpH = readViewportHeight();
+    const curTop = Math.max(0, viewportEl.scrollTop || 0);
+    return totalH - curTop - vpH <= followThreshold;
+  };
+
+  /**
    * @param {number} offset
    * @param {ScrollBehavior} [behavior='auto']
    */
@@ -457,8 +516,16 @@ export function createVirtualizer(viewportEl, options) {
     } else {
       viewportEl.scrollTop = targetTop;
     }
-    if (effectiveBehavior === 'auto') {
+    if (
+      effectiveBehavior === 'auto' ||
+      typeof viewportEl.scrollTo !== 'function' ||
+      Math.abs((viewportEl.scrollTop || 0) - targetTop) <= 0.5
+    ) {
       viewportEl.scrollTop = targetTop;
+      lastScrollTop = targetTop;
+      if (Math.abs(maxScroll - targetTop) <= followThreshold) {
+        autoScrollingTarget = null;
+      }
       emitState(false);
     }
   };
@@ -509,17 +576,70 @@ export function createVirtualizer(viewportEl, options) {
   };
 
   /**
+   * @param {ScrollBehavior} [behavior]
+   */
+  const scrollToBottom = (behavior) => {
+    if (destroyed) return;
+    const resolvedBehavior = behavior ?? getFollowBehavior();
+    if (isFollowEnabled()) {
+      pinnedToBottom = true;
+    }
+    if (count <= 0) {
+      scrollToOffset(0, resolvedBehavior);
+      return;
+    }
+    const effectiveBehavior =
+      resolvedBehavior === 'smooth' && prefersReducedMotion() ? 'auto' : resolvedBehavior;
+    if (effectiveBehavior === 'smooth' && typeof viewportEl.scrollTo === 'function') {
+      autoScrollingTarget = Math.max(0, getTotalHeight() - readViewportHeight());
+    }
+    scrollToIndex(count - 1, 'end', resolvedBehavior);
+  };
+
+  /**
+   * @returns {boolean}
+   */
+  const followBottomIfPinned = () => {
+    if (!isFollowEnabled() || !pinnedToBottom || count <= 0) return false;
+    const behavior = getFollowBehavior();
+    const effectiveBehavior = behavior === 'smooth' && prefersReducedMotion() ? 'auto' : behavior;
+    if (effectiveBehavior === 'smooth' && typeof viewportEl.scrollTo === 'function') {
+      autoScrollingTarget = Math.max(0, getTotalHeight() - readViewportHeight());
+    }
+    scrollToIndex(count - 1, 'end', behavior);
+    emitState(false);
+    return true;
+  };
+
+  /**
    * @param {Partial<VirtualizerOptions>} nextOptions
    */
   const setOptions = (nextOptions) => {
     if (destroyed) return;
     let needsReset = false;
+    const wasFollowEnabled = isFollowEnabled();
+    const prevCount = count;
 
     if (nextOptions.onChange !== undefined) {
       onChange = nextOptions.onChange;
     }
     if (nextOptions.overscan !== undefined) {
       overscan = Math.max(0, Math.floor(nextOptions.overscan));
+    }
+    if ('followOutput' in nextOptions) {
+      followOutputOpt = nextOptions.followOutput;
+    }
+    if ('stickToBottom' in nextOptions) {
+      stickToBottomOpt = nextOptions.stickToBottom;
+    }
+    if (nextOptions.followThreshold !== undefined) {
+      followThreshold = Math.max(0, Number(nextOptions.followThreshold) || 0);
+    }
+    if (!wasFollowEnabled && isFollowEnabled()) {
+      pinnedToBottom = isAtBottom();
+    } else if (wasFollowEnabled && !isFollowEnabled()) {
+      pinnedToBottom = false;
+      autoScrollingTarget = null;
     }
     if ('itemHeight' in nextOptions && nextOptions.itemHeight !== itemHeightOpt) {
       itemHeightOpt = nextOptions.itemHeight;
@@ -548,6 +668,9 @@ export function createVirtualizer(viewportEl, options) {
 
     if (needsReset) {
       dirtyFrom = 0;
+    }
+    if (count > prevCount && followBottomIfPinned()) {
+      return;
     }
     emitState(false);
   };
@@ -645,12 +768,17 @@ export function createVirtualizer(viewportEl, options) {
   };
 
   emitState(true);
+  if (isFollowEnabled() && pinnedToBottom && count > 0) {
+    scrollToIndex(count - 1, 'end', 'auto');
+  }
 
   return {
     setOptions,
     measureElement,
     scrollToIndex,
     scrollToOffset,
+    scrollToBottom,
+    isAtBottom,
     getTotalHeight,
     getState,
     refresh,

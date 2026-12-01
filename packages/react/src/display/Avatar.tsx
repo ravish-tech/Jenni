@@ -22,7 +22,8 @@ export interface AvatarProps extends Omit<ComponentProps<'span'>, 'children'> {
   initials?: string;
   size?: AvatarSize;
   shape?: 'circle' | 'square';
-  tone?: DisplayTone;
+  /** Semantic tone or `'auto'` for deterministic OKLCH color derived from `name`. */
+  tone?: DisplayTone | 'auto';
   status?: AvatarStatus;
   /** Deterministic per-author/entity color seed (`true` hashes `name || initials || alt`). */
   colorSeed?: string | boolean;
@@ -70,12 +71,15 @@ export function Avatar({
 
   const showImage = !!src && state !== 'error';
   const text = getInitials(name, initials);
+  const resolvedTone = tone === 'auto' ? undefined : tone;
 
   let entityHue: number | undefined;
-  if (!tone) {
-    if (typeof colorSeed === 'string' && colorSeed.trim()) {
-      entityHue = getEntityHue(colorSeed.trim());
-    } else if (colorSeed === true || autoColor === true) {
+  if ((colorSeed || autoColor || tone === 'auto') && !resolvedTone) {
+    if (typeof colorSeed === 'string') {
+      const trimmed = colorSeed.trim();
+      if (trimmed) entityHue = getEntityHue(trimmed);
+    }
+    if (entityHue === undefined && (tone === 'auto' || colorSeed === true || autoColor === true)) {
       const seed = (name || initials || alt || '').trim();
       if (seed) entityHue = getEntityHue(seed);
     }
@@ -93,7 +97,7 @@ export function Avatar({
       className={className ? `j-avatar ${className}` : 'j-avatar'}
       data-size={attr(size, 'md')}
       data-shape={attr(shape, 'circle')}
-      data-tone={tone}
+      data-tone={resolvedTone}
       data-entity-color={entityHue !== undefined ? '' : undefined}
       role={showImage ? undefined : 'img'}
       aria-label={showImage ? undefined : (alt ?? name)}

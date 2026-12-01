@@ -119,17 +119,19 @@ export function NumberInput({
   const handleBlur = (e: FocusEvent<HTMLInputElement>) => {
     setFocused(false);
     const trimmed = draft.trim();
-    if (!trimmed || trimmed === '-' || trimmed === '.') {
+    if (!trimmed || trimmed === '-' || trimmed === '.' || trimmed === '-.') {
       setCurrent(null);
-      setDraft('');
+      if (value === undefined) setDraft('');
+      else setDraft(value != null && Number.isFinite(value) ? String(value) : '');
     } else {
       const parsed = Number(trimmed);
       if (Number.isFinite(parsed)) {
-        const clamped = clampNumberValue(parsed, { min, max, step });
+        const clamped = clampNumberValue(parsed, { min, max });
         setCurrent(clamped);
-        setDraft(String(clamped));
+        if (value === undefined) setDraft(String(clamped));
+        else setDraft(value != null && Number.isFinite(value) ? String(value) : '');
       } else {
-        setDraft(current != null ? String(current) : '');
+        setDraft(current != null && Number.isFinite(current) ? String(current) : '');
       }
     }
     onBlur?.(e);

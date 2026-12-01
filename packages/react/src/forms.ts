@@ -5,6 +5,15 @@ export { Input, type InputProps } from './forms/Input';
 export { Textarea, type TextareaProps } from './forms/Textarea';
 export { Checkbox, type CheckboxProps } from './forms/Checkbox';
 export { Radio, RadioGroup, type RadioProps, type RadioGroupProps } from './forms/Radio';
+export {
+  ChoiceGrid,
+  RadioCard,
+  ChoiceCard,
+  type ChoiceGridProps,
+  type RadioCardProps,
+  type RadioCardProps as ChoiceCardProps,
+  type ChoiceGridValue,
+} from './forms/ChoiceGrid';
 export { Switch, type SwitchProps } from './forms/Switch';
 export { Select, type SelectProps, type SelectOption } from './forms/Select';
 export { Slider, type SliderProps } from './forms/Slider';
@@ -37,6 +46,9 @@ export type {
   ButtonVariant,
   ToggleVariant,
   SegmentedOption,
+  ChoiceCardOption,
+  ChoiceCardLayout,
+  ChoiceGridCols,
   Orientation as FormOrientation,
   DatePickerMode,
   DateRange,
