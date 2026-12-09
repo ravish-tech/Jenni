@@ -11,7 +11,7 @@ import { getEntityHue } from 'jenni-core/behaviors/entity-color.js';
 import { attr, type DisplayTone } from './types';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-export type AvatarStatus = 'online' | 'busy' | 'away' | 'offline';
+export type AvatarStatus = 'online' | 'busy' | 'away' | 'offline' | DisplayTone;
 
 export interface AvatarProps extends Omit<ComponentProps<'span'>, 'children'> {
   src?: string;
@@ -25,6 +25,8 @@ export interface AvatarProps extends Omit<ComponentProps<'span'>, 'children'> {
   /** Semantic tone or `'auto'` for deterministic OKLCH color derived from `name`. */
   tone?: DisplayTone | 'auto';
   status?: AvatarStatus;
+  /** Custom accessible label for the status indicator dot (defaults to `status`). */
+  statusLabel?: string;
   /** Deterministic per-author/entity color seed (`true` hashes `name || initials || alt`). */
   colorSeed?: string | boolean;
   /** Alias for `colorSeed={true}`. */
@@ -53,6 +55,7 @@ export function Avatar({
   shape = 'circle',
   tone,
   status,
+  statusLabel,
   colorSeed,
   autoColor,
   fallback,
@@ -120,7 +123,14 @@ export function Avatar({
           </svg>
         ))}
       </span>
-      {status && <span className="j-avatar__status" data-status={status} role="img" aria-label={status} />}
+      {status && (
+        <span
+          className="j-avatar__status"
+          data-status={status}
+          role="img"
+          aria-label={statusLabel ?? status}
+        />
+      )}
     </span>
   );
 }

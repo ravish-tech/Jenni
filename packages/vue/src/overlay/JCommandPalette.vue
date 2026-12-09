@@ -189,6 +189,16 @@ const activeDescendantId = computed(() =>
   !isSlotMode.value && activeValue.value ? itemDomId(activeValue.value) : undefined,
 );
 
+function resolvePreselect(list: CommandItem[], q: string): string | null {
+  if (!props.preselect || !list.length) return null;
+  const candidate =
+    typeof props.preselect === 'function' ? props.preselect(list, q) : props.preselect;
+  if (candidate && list.some((i) => i.value === candidate)) {
+    return candidate;
+  }
+  return null;
+}
+
 function syncActiveHighlight(preferFirst = false) {
   const list = enabledItems.value;
   if (!list.length) {
@@ -196,7 +206,7 @@ function syncActiveHighlight(preferFirst = false) {
     return;
   }
   if (preferFirst || !list.some((i) => i.value === activeValue.value)) {
-    activeValue.value = list[0]!.value;
+    activeValue.value = resolvePreselect(list, query.value) ?? list[0]!.value;
   }
 }
 
@@ -290,7 +300,7 @@ function handleSelectItem(item: CommandItem) {
 function onInput(e: Event) {
   query.value = (e.target as HTMLInputElement).value;
   if (!isSlotMode.value) {
-    syncActiveHighlight(false);
+    syncActiveHighlight(Boolean(props.preselect));
     scrollActiveIntoView();
   }
 }
@@ -438,9 +448,9 @@ watch(
 );
 
 watch(
-  enabledItems,
+  [enabledItems, () => props.preselect],
   () => {
-    syncActiveHighlight(false);
+    syncActiveHighlight(Boolean(props.preselect));
   },
   { flush: 'post' },
 );

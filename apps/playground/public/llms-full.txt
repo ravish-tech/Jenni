@@ -507,7 +507,7 @@ const engine = ref('postgres');
 | `JGrid` / `Grid` | layout | `jenni-core/css/grid.css` | as, cols, minCellWidth, gap, colGap, rowGap, flow, align, justify, container, guides | default |
 | `JInline` / `Inline` | layout | `jenni-core/css/primitives.css` | as, gap, align, justify, nowrap | default |
 | `JList` / `List` | layout | `jenni-core/css/list.css` | as, variant, lines, insetDivider, tone, virtual, items, itemHeight, estimateHeight, height, overscan, keyField, followOutput | item, default, empty |
-| `JListItem` / `ListItem` | layout | `jenni-core/css/list.css` | as, icon, title, description, lines, interactive, selected, current, disabled, tone | leading, default, title, description, trailing |
+| `JListItem` / `ListItem` | layout | `jenni-core/css/list.css` | renaming, as, icon, title, description, truncateDescription, renameValue, lines, interactive, selected, current, disabled, tone | leading, default, title, description, trailing |
 | `JPage` / `Page` | layout | `jenni-core/css/page.css` | as, size, stickyHeader | default |
 | `JPageHeader` / `PageHeader` | layout | `jenni-core/css/page.css` | title, description, eyebrow, bordered, sticky | eyebrow, title, description, default, actions |
 | `JResizableGroup` / `ResizableGroup` | layout | `jenni-core/css/resizable.css` | as, orientation, autoSaveId, step, bordered, height, width | default |
@@ -518,12 +518,12 @@ const engine = ref('postgres');
 | `JSidebar` / `Sidebar` | layout | `jenni-core/css/bars.css` | collapsed, as, tone, ariaLabel | header, default, footer |
 | `JSidebarGroup` / `SidebarGroup` | layout | `jenni-core/css/bars.css` | label | label, default |
 | `JSidebarItem` / `SidebarItem` | layout | `jenni-core/css/bars.css` | as, label, badge, active, disabled | icon, default, badge |
-| `JSidebarLayout` / `SidebarLayout` | layout | `jenni-core/css/sidebar-layout.css` | as, storageKey, defaultWidth, min, max, initialState, state, width, toggleLabel, sidebarAriaLabel, height, bordered | rail, sidebar-header, sidebar, main-header, default |
+| `JSidebarLayout` / `SidebarLayout` | layout | `jenni-core/css/sidebar-layout.css` | as, storageKey, defaultWidth, min, max, initialState, state, width, toggleLabel, sidebarAriaLabel, height, bordered, minMainWidth | rail, sidebar-header, sidebar, main-header, default |
 | `JSidebarToggle` / `SidebarToggle` | layout | `jenni-core/css/sidebar-layout.css` | label, kbd, tooltipSide, disabled | — |
 | `JSplitHandle` / `SplitHandle` | layout | `jenni-core/css/resizable.css` | orientation, withGrip, disabled, step, largeStep, ariaLabel, valueNow, valueMin, valueMax | — |
 | `JStack` / `Stack` | layout | `jenni-core/css/primitives.css` | as, gap, align, justify | default |
 | `JStatusBar` / `StatusBar` | layout | `jenni-core/css/statusbar.css` | as, variant, size, height, textSize, mono, border, separators, ariaLabel, role | start, default, center, end |
-| `JStatusBarItem` / `StatusBarItem` | layout | `jenni-core/css/statusbar.css` | as, icon, dot, tone, interactive, href, title, tooltip, disabled, separator | icon, default |
+| `JStatusBarItem` / `StatusBarItem` | layout | `jenni-core/css/statusbar.css` | as, variant, icon, dot, tone, interactive, href, title, tooltip, disabled, separator | icon, default |
 | `JStatusBarSeparator` / `StatusBarSeparator` | layout | `jenni-core/css/statusbar.css` | — | — |
 | `JToolbar` / `Toolbar` | layout | `jenni-core/css/toolbar.css` | as, size, orientation, border, surface, sticky, translucent, wrap, overflow, loop, ariaLabel | start, default, center, end |
 | `JToolbarGroup` / `ToolbarGroup` | layout | `jenni-core/css/toolbar.css` | as, ariaLabel | default |
@@ -539,7 +539,7 @@ const engine = ref('postgres');
 | `JDatePicker` / `DatePicker` | forms | `jenni-core/css/date-picker.css` | modelValue, mode, min, max, weekStartsOn, placeholder, clearable, showFooter, size, tone, disabled, invalid, name, locale, markers | day |
 | `JField` / `Field` | forms | `jenni-core/css/field.css` | label, hint, error, required, disabled, invalid, id | label, default, hint, error |
 | `JFileUpload` / `FileUpload` | forms | `jenni-core/css/file-upload.css` | modelValue, accept, multiple, maxSize, maxFiles, variant, tone, label, hint, disabled, invalid | — |
-| `JInput` / `Input` | forms | `jenni-core/css/input.css` | modelValue, size, tone, invalid, clearable, clearLabel | prefix, suffix |
+| `JInput` / `Input` | forms | `jenni-core/css/input.css` | modelValue, size, tone, invalid, borderless, clearable, clearLabel | prefix, suffix |
 | `JLabel` / `Label` | forms | `jenni-core/css/field.css` | required | default |
 | `JNumberInput` / `NumberInput` | forms | `jenni-core/css/number-input.css` | modelValue, defaultValue, min, max, step, controls, prefix, suffix, placeholder, size, tone, disabled, invalid, readonly | prefix, suffix |
 | `JPinInput` / `PinInput` | forms | `jenni-core/css/pin-input.css` | modelValue, length, type, mask, separator, placeholder, otp, size, tone, disabled, invalid | — |
@@ -548,7 +548,7 @@ const engine = ref('postgres');
 | `JRadioGroup` / `RadioGroup` | forms | `jenni-core/css/radio.css` | modelValue, name, orientation, size, tone, disabled, invalid | default |
 | `JRichTextEditor` / `RichTextEditor` | forms | `jenni-core/css/rich-text.css` | modelValue, placeholder, minRows, minHeight, toolbar, showFooter, tone, readonly, disabled, invalid, name | — |
 | `JSegmentedControl` / `SegmentedControl` | forms | `jenni-core/css/segmented.css` | modelValue, defaultValue, options, size, tone, fullWidth, disabled | default |
-| `JSegmentedItem` / `SegmentedItem` | forms | `jenni-core/css/segmented.css` | value, disabled | default |
+| `JSegmentedItem` / `SegmentedItem` | forms | `jenni-core/css/segmented.css` | value, disabled, tooltip | default |
 | `JSelect` / `Select` | forms | `jenni-core/css/select.css` | modelValue, options, placeholder, size, tone, invalid, disabled, clearable, emptyValue, clearLabel, clearTooltip | default |
 | `JSlider` / `Slider` | forms | `jenni-core/css/slider.css` | modelValue, defaultValue, min, max, step, size, tone, invalid | — |
 | `JSplitButton` / `SplitButton` | forms | `jenni-core/css/button.css` | open, label, variant, size, tone, disabled, loading, menuDisabled, menuLabel, side, align, type | default, menu |
@@ -561,13 +561,13 @@ const engine = ref('postgres');
 | `JAccordion` / `Accordion` | display | `jenni-core/css/accordion.css` | modelValue, variant, size, multiple, collapsible, defaultValue, name | default |
 | `JAccordionItem` / `AccordionItem` | display | `jenni-core/css/accordion.css` | open, value, title, subtitle, defaultOpen, disabled | icon, title, subtitle, indicator, default |
 | `JAlert` / `Alert` | display | `jenni-core/css/alert.css` | variant, tone, title, description, icon | icon, title, default, actions |
-| `JAvatar` / `Avatar` | display | `jenni-core/css/avatar.css` | src, alt, name, initials, size, shape, tone, status, colorSeed, autoColor | default |
+| `JAvatar` / `Avatar` | display | `jenni-core/css/avatar.css` | src, alt, name, initials, size, shape, tone, status, statusLabel, colorSeed, autoColor | default |
 | `JAvatarGroup` / `AvatarGroup` | display | `jenni-core/css/avatar.css` | size, max, total | default |
-| `JBadge` / `Badge` | display | `jenni-core/css/badge.css` | variant, size, tone, icon, dot, removable, closable, removeLabel, colorSeed, autoColor | icon, default |
+| `JBadge` / `Badge` | display | `jenni-core/css/badge.css` | variant, size, tone, mono, icon, dot, removable, closable, removeLabel, colorSeed, autoColor | icon, default |
 | `JBanner` / `Banner` | display | `jenni-core/css/banner.css` | open, tone, variant, flush, align, icon, title, description, dismissible, closeLabel | icon, title, default, actions |
 | `JBreadcrumb` / `Breadcrumb` | display | `jenni-core/css/breadcrumb.css` | separator, variant, size, label, maxItems, itemsBeforeCollapse, itemsAfterCollapse | default |
 | `JBreadcrumbItem` / `BreadcrumbItem` | display | `jenni-core/css/breadcrumb.css` | href, current, ellipsis, label | default, icon |
-| `JCard` / `Card` | display | `jenni-core/css/card.css` | as, variant, size, title, description, interactive, footerDivider, flush, bodyFlush | media, header, action, default, footer |
+| `JCard` / `Card` | display | `jenni-core/css/card.css` | as, variant, size, tone, selected, title, description, interactive, footerDivider, flush, bodyFlush | media, header, action, default, footer |
 | `JCarousel` / `Carousel` | display | `jenni-core/css/carousel.css` | modelValue, defaultValue, slidesPerView, gap, loop, autoplay, arrows, dots, showCounter, orientation, tone, height, label | default, footer |
 | `JCarouselSlide` / `CarouselSlide` | display | `jenni-core/css/carousel.css` | label, index | default |
 | `JCodeBlock` / `CodeBlock` | display | `jenni-core/css/code-block.css` | code, language, filename, lineNumbers, startLine, highlightLines, diff, wrap, copyable, maxHeight, variant | actions |
@@ -578,34 +578,35 @@ const engine = ref('postgres');
 | `JDescriptionItem` / `DescriptionItem` | display | `jenni-core/css/description-list.css` | term, details, mono, span | term, default |
 | `JDescriptionList` / `DescriptionList` | display | `jenni-core/css/description-list.css` | layout, cols, variant, size, termWidth, items | default |
 | `JEmptyState` / `EmptyState` | display | `jenni-core/css/empty-state.css` | variant, size, tone, title, description | icon, title, description, default, actions |
-| `JIcon` / `Icon` | display | `jenni-core/css/icon.css` | name, size, tone, strokeWidth, spin, label | default |
+| `JIcon` / `Icon` | display | `jenni-core/css/icon.css` | name, size, tone, strokeWidth, spin, label, badge, badgeTone | default |
 | `JKbd` / `Kbd` | display | `jenni-core/css/kbd.css` | size | default |
 | `JPagination` / `Pagination` | display | `jenni-core/css/pagination.css` | modelValue, total, pageSize, totalPages, defaultPage, siblingCount, boundaryCount, variant, size, tone, showLabels, disabled, label | — |
-| `JProgress` / `Progress` | display | `jenni-core/css/progress.css` | value, max, size, tone, label, segments, steps | — |
+| `JProgress` / `Progress` | display | `jenni-core/css/progress.css` | value, max, size, tone, color, label, segments, steps | — |
 | `JProgressRing` / `ProgressRing` | display | `jenni-core/css/progress-ring.css` | value, max, size, thickness, tone, showValue, label | default |
 | `JSeparator` / `Separator` | display | `jenni-core/css/separator.css` | orientation, label, align, decorative | default |
 | `JSkeleton` / `Skeleton` | display | `jenni-core/css/skeleton.css` | shape, width, height, lines | default |
 | `JSparkline` / `Sparkline` | display | `jenni-core/css/sparkline.css` | data, variant, width, height, tone, color, smooth, strokeWidth, min, max, showEndDot, showMinMax, fillOpacity, label | — |
 | `JSpinner` / `Spinner` | display | `jenni-core/css/spinner.css` | size, variant, tone, thickness, label | — |
-| `JStat` / `Stat` | display | `jenni-core/css/stat.css` | label, value, prefix, suffix, delta, trend, trendTone, helpText, variant, size | icon, value, trend, chart, footer |
+| `JStat` / `Stat` | display | `jenni-core/css/stat.css` | label, value, prefix, suffix, delta, trend, trendTone, helpText, variant, size, state, unknownLabel | icon, value, trend, chart, footer |
 | `JStatGroup` / `StatGroup` | display | `jenni-core/css/stat.css` | cols, variant | default |
 | `JStep` / `Step` | display | `jenni-core/css/stepper.css` | index, title, description, status, disabled | icon, default, description |
 | `JStepper` / `Stepper` | display | `jenni-core/css/stepper.css` | modelValue, steps, defaultValue, orientation, size, tone, clickable, linear, label | default |
-| `JTable` / `Table` | display | `jenni-core/css/table.css` | variant, size, hover, stickyHeader, pinFirst, pinLast, caption, maxHeight, expandedSections, defaultExpandedSections | caption, default |
+| `JTable` / `Table` | display | `jenni-core/css/table.css` | variant, size, layout, hover, stickyHeader, pinFirst, pinLast, caption, maxHeight, expandedSections, defaultExpandedSections | caption, default |
 | `JTableSection` / `TableSection` | display | `jenni-core/css/table.css` | id, title, colspan, count, defaultExpanded, disabled | title, actions |
+| `JTime` / `Time` | display | `jenni-core/css/time.css` | value, format, relativeStyle, locale, timeZone, live, tooltip, tooltipSide, mono, fallback | — |
 | `JTimeline` / `Timeline` | display | `jenni-core/css/timeline.css` | size, line, items | default |
 | `JTimelineItem` / `TimelineItem` | display | `jenni-core/css/timeline.css` | title, time, description, tone, icon, active, line | dot, title, time, default |
-| `JTreeItem` / `TreeItem` | display | `jenni-core/css/tree-view.css` | value, label, icon, meta, disabled, defaultExpanded, lazy, hasChildren, loading, node | icon, label, meta, children, default |
-| `JTreeView` / `TreeView` | display | `jenni-core/css/tree-view.css` | expanded, modelValue, nodes, multiple, guides, size, tone, label, defaultValue, defaultExpanded, expandOnClick, virtual, height, rowHeight, loadChildren | default |
+| `JTreeItem` / `TreeItem` | display | `jenni-core/css/tree-view.css` | value, label, icon, meta, tooltip, title, disabled, defaultExpanded, lazy, hasChildren, loading, node | icon, label, meta, children, default |
+| `JTreeView` / `TreeView` | display | `jenni-core/css/tree-view.css` | expanded, modelValue, nodes, items, multiple, guides, size, tone, label, defaultValue, defaultExpanded, expandOnClick, virtual, height, rowHeight, loadChildren | label, meta, default |
 | `JVirtualList` / `VirtualList` | display | `jenni-core/css/virtual-list.css` | items, itemHeight, estimateHeight, height, overscan, keyField, followOutput, stickToBottom, followThreshold, divided, role, ariaLabel | empty, default |
 | `JAlertDialog` / `AlertDialog` | overlay | `jenni-core/css/alert-dialog.css` | open, title, description, tone, size, confirmLabel, cancelLabel, loading, disabled, icon, closeOnBackdrop, closeOnEscape, teleport | trigger, default |
 | `JCombobox` / `Combobox` | overlay | `jenni-core/css/combobox.css` | modelValue, options, multiple, placeholder, emptyText, size, clearable, disabled, invalid, name, filter, allowCustom, allowCustomValue, freeSolo, commitOnBlur, creatable, loading, loadingText, debounce, search | option |
-| `JCommandPalette` / `CommandPalette` | overlay | `jenni-core/css/command-palette.css` | query, open, items, groups, placeholder, emptyText, shortcut, inline, closeOnSelect, dismissible, showFooter, showEsc, ariaLabel, breadcrumbs, filter, teleport | trigger, header, default, item, item-icon, empty, footer |
+| `JCommandPalette` / `CommandPalette` | overlay | `jenni-core/css/command-palette.css` | query, open, items, groups, placeholder, emptyText, shortcut, inline, closeOnSelect, dismissible, showFooter, showEsc, ariaLabel, breadcrumbs, filter, preselect, teleport | trigger, header, default, item, item-icon, empty, footer |
 | `JContextMenu` / `ContextMenu` | overlay | `jenni-core/css/context-menu.css` | open, loop, disabled, target | trigger, default |
-| `JDialog` / `Dialog` | overlay | `jenni-core/css/dialog.css` | open, title, description, size, closable, dismissible, flush, bodyFlush, defaultAction, teleport | trigger, header, default, footer |
+| `JDialog` / `Dialog` | overlay | `jenni-core/css/dialog.css` | open, title, description, size, position, contained, closable, dismissible, flush, bodyFlush, defaultAction, teleport | trigger, header, default, footer |
 | `JDocTabs` / `DocTabs` | overlay | `jenni-core/css/doc-tabs.css` | modelValue, tabs, defaultValue, variant, size, closable, closablePinned, addable, reorderable, middleClickClose, shortcuts, showOverflowMenu, hideTabTail, ariaLabel, addLabel, overflowLabel | tab, icon, label, empty, actions |
 | `JDrawer` / `Drawer` | overlay | `jenni-core/css/drawer.css` | open, title, description, side, size, inset, closable, dismissible, flush, bodyFlush, teleport | trigger, header, default, footer |
-| `JDropdownItem` / `DropdownItem` | overlay | `jenni-core/css/menu.css` | checked, as, href, role, icon, shortcut, tone, inset, disabled, keepOpen, closeOnSelect, textValue | icon, default, shortcut |
+| `JDropdownItem` / `DropdownItem` | overlay | `jenni-core/css/menu.css` | checked, as, href, role, icon, subtitle, trailing, shortcut, tone, inset, disabled, keepOpen, closeOnSelect, textValue | icon, default, subtitle, trailing, shortcut |
 | `JDropdownLabel` / `DropdownLabel` | overlay | `jenni-core/css/menu.css` | inset | default |
 | `JDropdownMenu` / `DropdownMenu` | overlay | `jenni-core/css/menu.css` | open, side, align, arrow, loop, anchor | trigger, default |
 | `JDropdownSeparator` / `DropdownSeparator` | overlay | `jenni-core/css/menu.css` | — | — |
@@ -614,17 +615,17 @@ const engine = ref('postgres');
 | `JMenubar` / `Menubar` | overlay | `jenni-core/css/menubar.css` | size, variant, loop, ariaLabel | default |
 | `JMenubarMenu` / `MenubarMenu` | overlay | `jenni-core/css/menubar.css` | open, label, disabled | trigger, default |
 | `JPopover` / `Popover` | overlay | `jenni-core/css/popover.css` | open, side, align, size, arrow, anchor, teleport | trigger, default |
-| `JTab` / `Tab` | overlay | `jenni-core/css/tabs.css` | value, icon, disabled | default |
+| `JTab` / `Tab` | overlay | `jenni-core/css/tabs.css` | value, icon, color, disabled | default |
 | `JTabList` / `TabList` | overlay | `jenni-core/css/tabs.css` | — | default |
 | `JTabPanel` / `TabPanel` | overlay | `jenni-core/css/tabs.css` | value | default |
 | `JTabStrip` / `TabStrip` | overlay | `jenni-core/css/tab-strip.css` | tabs, active, modelValue, defaultActive, defaultValue, size, closable, closablePinned, addable, draggable, detachable, search, titlebar, contextMenu, middleClickClose, shortcuts, previewDelay, ariaLabel, newTabLabel, searchLabel, searchPlaceholder | start, tab-icon, icon, end, context-menu |
 | `JTabs` / `Tabs` | overlay | `jenni-core/css/tabs.css` | modelValue, defaultValue, variant, size, orientation, activation, full | default |
 | `JToaster` / `Toaster` | overlay | `jenni-core/css/toast.css` | position, max, expanded | — |
-| `JTooltip` / `Tooltip` | overlay | `jenni-core/css/tooltip.css` | content, side, align, arrow, delay, kbd, disabled | default, content |
+| `JTooltip` / `Tooltip` | overlay | `jenni-core/css/tooltip.css` | content, side, align, arrow, delay, kbd, maxWidth, disabled | default, content |
 
 ---
 
-## Design Tokens (230 CSS Custom Properties)
+## Design Tokens (232 CSS Custom Properties)
 
 - `--j-accent`
 - `--j-accent-fg`
@@ -702,6 +703,8 @@ const engine = ref('postgres');
 - `--j-code-keyword`
 - `--j-code-line-active`
 - `--j-code-line-highlight`
+- `--j-code-match`
+- `--j-code-match-border`
 - `--j-code-number`
 - `--j-code-selection`
 - `--j-code-string`

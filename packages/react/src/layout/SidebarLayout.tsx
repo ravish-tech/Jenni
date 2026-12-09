@@ -55,6 +55,8 @@ export interface SidebarLayoutProps extends Omit<ComponentPropsWithoutRef<'div'>
   min?: number;
   /** Maximum resizable sidebar width in pixels (default `600`). */
   max?: number;
+  /** Minimum width in pixels reserved for the main pane when the container shrinks (default `200`). */
+  minMainWidth?: number;
   /** Initial state when uncontrolled and nothing is stored in `storageKey` (default `'open'`). */
   initialState?: SidebarState;
   /** Controlled sidebar state. */
@@ -134,6 +136,7 @@ export const SidebarLayout = forwardRef<SidebarLayoutHandle, SidebarLayoutProps>
       defaultWidth = 260,
       min = 180,
       max = 600,
+      minMainWidth = 200,
       initialState = 'open',
       state: stateProp,
       onStateChange,
@@ -159,9 +162,12 @@ export const SidebarLayout = forwardRef<SidebarLayoutHandle, SidebarLayoutProps>
     const rootRef = useRef<HTMLDivElement | null>(null);
     const edgeMenuRef = useRef<ContextMenuHandle | null>(null);
     const [isDragging, setIsDragging] = useState(false);
+    const [containerWidth, setContainerWidth] = useState(0);
 
     const resolvedMin = Math.max(80, Number(min) || 180);
     const resolvedMax = Math.max(resolvedMin, Number(max) || 600);
+    const parsedMinMain = Number(minMainWidth);
+    const resolvedMinMain = Number.isFinite(parsedMinMain) ? Math.max(0, parsedMinMain) : 200;
     const hasRail = rail != null && rail !== false;
 
     const clampWidth = useCallback(
@@ -182,6 +188,10 @@ export const SidebarLayout = forwardRef<SidebarLayoutHandle, SidebarLayoutProps>
 
     const currentState = normalizeState(stateProp !== undefined ? stateProp : innerState, hasRail);
     const currentWidth = clampWidth(widthProp !== undefined ? widthProp : innerWidth);
+    const availableWidth = Math.max(0, containerWidth - resolvedMinMain);
+    const maxAllowedWidth = Math.min(containerWidth, Math.max(Math.min(resolvedMin, containerWidth), availableWidth));
+    const renderedWidth =
+      containerWidth > 0 ? Math.round(Math.min(currentWidth, maxAllowedWidth)) : currentWidth;
 
     const callbacksRef = useRef({ onStateChange, onWidthChange });
     callbacksRef.current = { onStateChange, onWidthChange };
@@ -258,11 +268,26 @@ export const SidebarLayout = forwardRef<SidebarLayoutHandle, SidebarLayoutProps>
         if (!snap.isWidthControlled) {
           setInnerWidth(restoredWidth);
         }
-        if (restoredWidth !== snap.currentWidth) {
-          callbacksRef.current.onWidthChange?.(restoredWidth);
-        }
       }
     }, [storageKey, hasRail, clampWidth]);
+
+    useEffect(() => {
+      const el = rootRef.current;
+      if (!el) return;
+      const measure = () => {
+        const w = el.getBoundingClientRect().width;
+        if (Number.isFinite(w) && w > 0) setContainerWidth(w);
+      };
+      measure();
+      if (typeof ResizeObserver === 'undefined') return;
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        const w = entry?.contentRect.width ?? el.getBoundingClientRect().width;
+        if (Number.isFinite(w) && w > 0) setContainerWidth(w);
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, []);
 
     useEffect(() => {
       if (!hasRail && innerState === 'rail') {
@@ -347,7 +372,7 @@ export const SidebarLayout = forwardRef<SidebarLayoutHandle, SidebarLayoutProps>
     );
 
     const customVars: Record<string, string> = {
-      '--_sidebar-w': `${currentWidth}px`,
+      '--_sidebar-w': `${renderedWidth}px`,
     };
     if (height != null) {
       customVars['--j-sidebar-layout-h'] = typeof height === 'number' ? `${height}px` : height;
@@ -394,7 +419,7 @@ export const SidebarLayout = forwardRef<SidebarLayoutHandle, SidebarLayoutProps>
               <SplitHandle
                 orientation="horizontal"
                 ariaLabel={`Resize ${resolvedToggleLabel}`}
-                valueNow={currentWidth}
+                valueNow={renderedWidth}
                 valueMin={resolvedMin}
                 valueMax={resolvedMax}
                 onDragStart={handleDragStart}

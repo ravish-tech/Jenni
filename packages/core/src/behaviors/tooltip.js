@@ -42,20 +42,74 @@ export function createTooltip(trigger, tooltip, options = {}) {
 
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
+  /** @type {IntersectionObserver | null} */
+  let io = null;
+  /** @type {ResizeObserver | null} */
+  let ro = null;
+  let watchingVisibility = false;
+
   const isOpen = () => tooltip.matches(':popover-open');
+  const isTriggerVisible = () =>
+    trigger.isConnected && trigger.getClientRects().length > 0;
+
+  const onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.hidden) hide();
+  };
+
+  const stopVisibilityWatch = () => {
+    io?.disconnect();
+    io = null;
+    ro?.disconnect();
+    ro = null;
+    if (watchingVisibility) {
+      watchingVisibility = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('blur', hide);
+        window.removeEventListener('pagehide', hide);
+      }
+    }
+  };
+
+  const startVisibilityWatch = () => {
+    stopVisibilityWatch();
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry && entry.intersectionRatio === 0) hide();
+      });
+      io.observe(trigger);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry && entry.contentRect.width === 0 && entry.contentRect.height === 0) hide();
+      });
+      ro.observe(trigger);
+    }
+    watchingVisibility = true;
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('blur', hide);
+      window.addEventListener('pagehide', hide);
+    }
+  };
 
   const show = (instant = false) => {
     clearTimeout(timer);
     if (isOpen()) return;
+    if (!isTriggerVisible()) return;
     if (hideCurrent && hideCurrent !== hide) hideCurrent();
     tooltip.toggleAttribute('data-instant', instant);
     try { tooltip.showPopover(); } catch { return; }
     hideCurrent = hide;
     document.addEventListener('keydown', onKey, true);
+    startVisibilityWatch();
   };
   const hide = () => {
     clearTimeout(timer);
     document.removeEventListener('keydown', onKey, true);
+    stopVisibilityWatch();
     if (hideCurrent === hide) hideCurrent = null;
     if (!isOpen()) return;
     try { tooltip.hidePopover(); } catch { /* already hidden */ }

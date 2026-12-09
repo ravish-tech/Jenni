@@ -8,7 +8,7 @@
  *   data-size:  xs | sm | md (default) | lg | xl
  *   data-shape: circle (default) | square
  *   data-tone:  colors the fallback (neutral gray when omitted)
- * Status: data-status = online | busy | away | offline
+ * Status: data-status = online | busy | away | offline | success | warning | danger | info | accent | neutral
  * Broken images: Vue/React handle it; in plain HTML call initAvatars() or
  * add data-state="error" to the <img>.
  *
@@ -126,9 +126,12 @@
     inset-inline-end: calc(var(--_d) * -0.25);
     inset-block-end: calc(var(--_d) * -0.25);
   }
-  :where(.j-avatar__status[data-status="online"]) { background-color: var(--j-success); }
-  :where(.j-avatar__status[data-status="busy"])   { background-color: var(--j-danger); }
-  :where(.j-avatar__status[data-status="away"])   { background-color: var(--j-warning); }
+  :where(.j-avatar__status[data-status="online"], .j-avatar__status[data-status="success"]) { background-color: var(--j-success); }
+  :where(.j-avatar__status[data-status="busy"], .j-avatar__status[data-status="danger"])    { background-color: var(--j-danger); }
+  :where(.j-avatar__status[data-status="away"], .j-avatar__status[data-status="warning"])   { background-color: var(--j-warning); }
+  :where(.j-avatar__status[data-status="info"])    { background-color: var(--j-info); }
+  :where(.j-avatar__status[data-status="accent"])  { background-color: var(--j-accent); }
+  :where(.j-avatar__status[data-status="neutral"]) { background-color: var(--j-fg-subtle); }
   :where(.j-avatar__status[data-status="offline"]) {
     background-color: var(--_ring);
     box-shadow: 0 0 0 2px var(--_ring), inset 0 0 0 calc(var(--_d) * 0.2) var(--j-fg-subtle);

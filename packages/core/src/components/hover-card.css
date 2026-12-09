@@ -46,7 +46,6 @@
     position-area: block-end;
     margin-block-start: var(--_offset);
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    position-visibility: anchors-visible;
     transform-origin: top center;
 
     /* Whisper-subtle 2px glide + 0.99 scale over 220ms --j-ease-out (zero bounce) */

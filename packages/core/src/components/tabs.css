@@ -13,7 +13,7 @@
  * The behavior draws a sliding .j-tabs__indicator from --_ind-x/--_ind-y/--_ind-w/--_ind-h
  * (set on the indicator) and marks the list [data-indicator]. Without JS the
  * selected tab shows a static indicator.
- * Public props: --j-tabs-indicator (underline colour).
+ * Public props: --j-tabs-indicator (underline colour), --j-tab-color (per-tab accent colour).
  */
 @layer jenni.components {
   :where(.j-tabs) {
@@ -65,9 +65,10 @@
     transition: color var(--j-duration-fast) var(--j-ease-out), background-color var(--j-duration-fast) var(--j-ease-out);
 
     &:hover { color: var(--j-fg); }
-    &[aria-selected="true"] { color: var(--j-fg); }
+    &[aria-selected="true"] { color: var(--j-tab-color, var(--j-fg)); }
     &:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; color: var(--j-fg-muted); }
     & > svg { width: min(15px, calc(var(--_tab-h) - 6px)); height: min(15px, calc(var(--_tab-h) - 6px)); flex: none; }
+    &[data-color] > :is(svg, .j-icon) { color: var(--j-tab-color); }
   }
 
   :where(.j-tabs__indicator) {
@@ -118,7 +119,19 @@
       right: var(--_tab-px);
       bottom: calc(var(--j-space-1-5) * -1);
       height: 2px;
-      background: var(--j-tabs-indicator, var(--j-fg));
+      background: var(--j-tab-color, var(--j-tabs-indicator, var(--j-fg)));
+    }
+    /* Per-tab custom indicator tint when --j-tab-color / data-color is set */
+    & > .j-tabs__list > .j-tabs__tab[aria-selected="true"][data-color]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(var(--j-space-1-5) * -1);
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--j-tab-color);
+      pointer-events: none;
     }
   }
   :where(.j-tabs[data-orientation="vertical"]:not([data-variant="pill"])) {
@@ -145,6 +158,15 @@
       bottom: 4px;
       width: 2px;
       height: auto;
+    }
+    & > .j-tabs__list > .j-tabs__tab[aria-selected="true"][data-color]::after {
+      left: calc(var(--j-space-1-5) * -1);
+      right: auto;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      height: auto;
+      border-radius: 0 2px 2px 0;
     }
   }
 

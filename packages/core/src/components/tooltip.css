@@ -5,6 +5,7 @@
  *     Copy link <kbd class="j-tooltip__kbd">⌘</kbd><kbd class="j-tooltip__kbd">C</kbd>
  *   </div>
  * Inverted surface in light mode, raised surface in dark mode.
+ * Public props: --j-tooltip-max-width (default 18rem).
  * Positioning, arrow and motion: floating.css. Behavior: behaviors/tooltip.js.
  */
 @layer jenni.components {

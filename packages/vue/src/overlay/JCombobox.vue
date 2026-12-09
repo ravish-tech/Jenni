@@ -685,49 +685,51 @@ onBeforeUnmount(() => {
       <input v-for="v in selectedValues" :key="v" type="hidden" :name="name" :value="v" />
     </template>
 
-    <span v-if="multiple && selectedChipOptions.length" class="j-combobox__chips">
-      <span v-for="chip in selectedChipOptions" :key="chip.value" class="j-combobox__chip">
-        <span class="j-combobox__chip-label">{{ chip.label }}</span>
-        <button
-          v-if="!disabled"
-          type="button"
-          tabindex="-1"
-          class="j-combobox__chip-remove"
-          :aria-label="`Remove ${chip.label}`"
-          @pointerdown.prevent
-          @click.stop="removeChip(chip.value)"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
+    <div class="j-combobox__values">
+      <span v-if="multiple && selectedChipOptions.length" class="j-combobox__chips">
+        <span v-for="chip in selectedChipOptions" :key="chip.value" class="j-combobox__chip">
+          <span class="j-combobox__chip-label">{{ chip.label }}</span>
+          <button
+            v-if="!disabled"
+            type="button"
+            tabindex="-1"
+            class="j-combobox__chip-remove"
+            :aria-label="`Remove ${chip.label}`"
+            @pointerdown.prevent
+            @click.stop="removeChip(chip.value)"
           >
-            <path d="M4 4l8 8M12 4l-8 8" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </span>
       </span>
-    </span>
 
-    <input
-      ref="inputEl"
-      type="text"
-      class="j-combobox__input"
-      role="combobox"
-      aria-autocomplete="list"
-      :aria-expanded="open ? 'true' : 'false'"
-      :aria-controls="listboxId"
-      :aria-activedescendant="activeDescendantId"
-      :aria-invalid="invalid ? 'true' : undefined"
-      :placeholder="multiple && selectedChipOptions.length ? '' : placeholder"
-      :disabled="disabled"
-      :value="displayValue"
-      @input="onInput"
-      @blur="onInputBlur"
-      @keydown="onKeyDown"
-    />
+      <input
+        ref="inputEl"
+        type="text"
+        class="j-combobox__input"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-expanded="open ? 'true' : 'false'"
+        :aria-controls="listboxId"
+        :aria-activedescendant="activeDescendantId"
+        :aria-invalid="invalid ? 'true' : undefined"
+        :placeholder="multiple && selectedChipOptions.length ? '' : placeholder"
+        :disabled="disabled"
+        :value="displayValue"
+        @input="onInput"
+        @blur="onInputBlur"
+        @keydown="onKeyDown"
+      />
+    </div>
 
     <div class="j-combobox__controls">
       <span v-if="effectiveLoading" class="j-combobox__spinner" aria-hidden="true" />

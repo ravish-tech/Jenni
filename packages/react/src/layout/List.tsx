@@ -1,4 +1,12 @@
-import type { ComponentPropsWithoutRef, ElementType, ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ElementType,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Icon } from '../display/Icon';
 import { VirtualList } from '../display/VirtualList';
 import { attr, cx, type LayoutTone, type ListLines, type ListVariant } from './types';
@@ -109,6 +117,16 @@ type ListItemOwnProps<T extends ElementType> = {
   icon?: string | ReactNode;
   title?: ReactNode;
   description?: ReactNode;
+  /** Description truncation mode: `'end'` (default) or `'middle'` (keeps filename/suffix visible). */
+  truncateDescription?: 'end' | 'middle';
+  /** Enable inline title renaming. */
+  renaming?: boolean;
+  /** Initial value for inline rename input (defaults to string `title`). */
+  renameValue?: string;
+  /** Fired when user commits an inline rename with Enter. */
+  onRename?: (nextValue: string) => void;
+  /** Fired when user cancels an inline rename with Escape or blur. */
+  onRenameCancel?: () => void;
   leading?: ReactNode;
   trailing?: ReactNode;
   lines?: ListLines;
@@ -120,6 +138,18 @@ type ListItemOwnProps<T extends ElementType> = {
   children?: ReactNode;
 };
 
+function splitMiddle(text: string): [string, string] {
+  const sepIdx = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'));
+  if (sepIdx > 0 && sepIdx < text.length - 1) {
+    return [text.slice(0, sepIdx), text.slice(sepIdx)];
+  }
+  if (text.length > 12) {
+    const cut = Math.ceil(text.length * 0.6);
+    return [text.slice(0, cut), text.slice(cut)];
+  }
+  return [text, ''];
+}
+
 export type ListItemProps<T extends ElementType = 'div'> = ListItemOwnProps<T> &
   Omit<ComponentPropsWithoutRef<T>, keyof ListItemOwnProps<T>>;
 
@@ -128,6 +158,11 @@ export function ListItem<T extends ElementType = 'div'>({
   icon,
   title,
   description,
+  truncateDescription = 'end',
+  renaming = false,
+  renameValue,
+  onRename,
+  onRenameCancel,
   leading,
   trailing,
   lines,
@@ -146,6 +181,54 @@ export function ListItem<T extends ElementType = 'div'>({
   const resolvedLeading =
     leading != null ? leading : typeof icon === 'string' ? <Icon name={icon} /> : icon;
 
+  const [draft, setDraft] = useState('');
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const renameSettledRef = useRef(false);
+  const renameInitialRef = useRef('');
+  renameInitialRef.current =
+    renameValue !== undefined ? renameValue : typeof title === 'string' ? title : '';
+
+  useEffect(() => {
+    if (!renaming) return;
+    renameSettledRef.current = false;
+    setDraft(renameInitialRef.current);
+    requestAnimationFrame(() => {
+      const input = renameInputRef.current;
+      if (!input) return;
+      input.focus();
+      input.select();
+    });
+  }, [renaming]);
+
+  const commitRename = () => {
+    if (renameSettledRef.current) return;
+    renameSettledRef.current = true;
+    onRename?.(draft);
+  };
+
+  const cancelRename = () => {
+    if (renameSettledRef.current) return;
+    renameSettledRef.current = true;
+    onRenameCancel?.();
+  };
+
+  const handleRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.stopPropagation();
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commitRename();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelRename();
+    }
+  };
+
+  const middleParts =
+    truncateDescription === 'middle' && typeof description === 'string' && description.length > 0
+      ? splitMiddle(description)
+      : null;
+
   return (
     <Tag
       type={isButton ? 'button' : undefined}
@@ -158,6 +241,7 @@ export function ListItem<T extends ElementType = 'div'>({
       className={cx('j-list-item', className)}
       data-lines={lines != null ? String(lines) : undefined}
       data-interactive={interactive ? '' : undefined}
+      data-renaming={renaming ? '' : undefined}
       data-tone={tone}
     >
       {resolvedLeading != null && <span className="j-list-item__leading">{resolvedLeading}</span>}
@@ -166,8 +250,34 @@ export function ListItem<T extends ElementType = 'div'>({
           children
         ) : (
           <>
-            {title != null && <span className="j-list-item__title">{title}</span>}
-            {description != null && <span className="j-list-item__description">{description}</span>}
+            {renaming ? (
+              <input
+                ref={renameInputRef}
+                type="text"
+                className="j-list-item__rename"
+                value={draft}
+                aria-label={typeof title === 'string' && title ? `Rename ${title}` : 'Rename item'}
+                onChange={(e) => setDraft(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                onKeyDown={handleRenameKeyDown}
+                onBlur={cancelRename}
+              />
+            ) : (
+              title != null && <span className="j-list-item__title">{title}</span>
+            )}
+            {middleParts ? (
+              <span
+                className="j-list-item__description"
+                data-truncate="middle"
+                title={description as string}
+              >
+                <span className="j-list-item__desc-start">{middleParts[0]}</span>
+                {middleParts[1] && <span className="j-list-item__desc-end">{middleParts[1]}</span>}
+              </span>
+            ) : (
+              description != null && <span className="j-list-item__description">{description}</span>
+            )}
           </>
         )}
       </span>

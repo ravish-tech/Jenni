@@ -137,6 +137,27 @@
     background-color: var(--j-surface-1);
   }
 
+  /* ---- Unknown / unavailable state ---- */
+  :where(.j-stat[data-state="unknown"]) {
+    --_bg: var(--j-surface-2);
+    --_edge: var(--j-border);
+  }
+
+  :where(.j-stat[data-state="unknown"][data-variant="ghost"]) {
+    --_bg: transparent;
+    --_edge: transparent;
+  }
+
+  :where(.j-stat[data-state="unknown"] .j-stat__value) {
+    color: var(--j-fg-subtle);
+    font-weight: var(--j-weight-medium);
+  }
+
+  :where(.j-stat[data-state="unknown"] .j-stat__label),
+  :where(.j-stat[data-state="unknown"] .j-stat__icon) {
+    color: var(--j-fg-subtle);
+  }
+
   /* ---- Body (Metric Value + Meta + Optional Sparkline) ---- */
   :where(.j-stat__body) {
     display: flex;

@@ -231,6 +231,14 @@
     }
   }
 
+  :where(
+      .j-table[data-layout="fixed"],
+      .j-table-wrap[data-layout="fixed"] > .j-table,
+      .j-data-table[data-layout="fixed"] .j-table
+    ) {
+    table-layout: fixed;
+  }
+
   /* ---- Header cells ---- */
   :where(.j-table) :where(thead th) {
     position: relative;

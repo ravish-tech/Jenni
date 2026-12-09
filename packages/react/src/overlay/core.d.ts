@@ -369,6 +369,8 @@ declare module 'jenni-core/behaviors/theme.js' {
     gutterFg: string;
     lineActive: string;
     selection: string;
+    match: string;
+    matchBorder: string;
     cursor: string;
     keyword: string;
     string: string;

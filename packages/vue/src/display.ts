@@ -123,6 +123,7 @@ export {
   type StatVariant,
   type StatTrendTone,
   type StatSize,
+  type StatState,
 } from './display/JStat.vue';
 export {
   default as JStatGroup,
@@ -130,6 +131,22 @@ export {
   type StatGroupCols,
   type StatGroupVariant,
 } from './display/JStatGroup.vue';
+export {
+  default as JTime,
+  type JTimeProps,
+  type TimeDisplayFormat,
+  type RelativeTimeStyle,
+} from './display/JTime.vue';
+export {
+  subscribeTimeClock,
+  getTimeClockSubscriberCount,
+  parseTimestamp,
+  toIsoDateTime,
+  formatRelativeTime,
+  formatFullDate,
+  formatShortDate,
+  formatTime,
+} from 'jenni-core/behaviors/time.js';
 export {
   default as JTimeline,
   type JTimelineProps,

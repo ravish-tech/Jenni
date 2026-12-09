@@ -44,8 +44,12 @@ export function requestClose(dialog) {
  */
 export function lightDismiss(dialog) {
   let downOutside = false;
+  const backdrop = dialog.hasAttribute('data-contained')
+    ? dialog.closest('.j-dialog__backdrop')
+    : null;
   /** @param {MouseEvent} e */
   const outside = (e) => {
+    if (backdrop && e.target === backdrop) return true;
     if (e.target !== dialog) return false;
     const r = dialog.getBoundingClientRect();
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
@@ -57,11 +61,151 @@ export function lightDismiss(dialog) {
     if (downOutside && outside(e)) requestClose(dialog);
     downOutside = false;
   };
-  dialog.addEventListener('pointerdown', onDown);
-  dialog.addEventListener('click', onClick);
+  const target = backdrop || dialog;
+  target.addEventListener('pointerdown', onDown);
+  target.addEventListener('click', onClick);
   return () => {
-    dialog.removeEventListener('pointerdown', onDown);
-    dialog.removeEventListener('click', onClick);
+    target.removeEventListener('pointerdown', onDown);
+    target.removeEventListener('click', onClick);
+  };
+}
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable="true"]',
+  '[contenteditable=""]',
+].join(', ');
+
+/**
+ * Return visible focusable descendants of `dialog`.
+ * @param {HTMLDialogElement} dialog
+ * @returns {HTMLElement[]}
+ */
+function getFocusableElements(dialog) {
+  return /** @type {HTMLElement[]} */ (
+    [...dialog.querySelectorAll(FOCUSABLE_SELECTOR)].filter((el) => {
+      if (!(el instanceof HTMLElement)) return false;
+      if (el.hidden || el.closest('[hidden], [inert]')) return false;
+      if (el.getAttribute('aria-disabled') === 'true') return false;
+      return true;
+    })
+  );
+}
+
+/**
+ * Provide modal-like focus trapping, Escape handling, and focus restoration
+ * for non-top-layer contained dialogs (`<dialog data-contained>` opened via `show()`).
+ * @param {HTMLDialogElement} dialog
+ * @returns {() => void} cleanup
+ */
+export function bindContainedDialog(dialog) {
+  /** @type {HTMLElement | null} */
+  let previousFocus = null;
+  let wasOpen = false;
+
+  const focusInside = () => {
+    if (!dialog.open) return;
+    if (document.activeElement && dialog.contains(document.activeElement)) return;
+    const autofocusEl = dialog.querySelector('[autofocus]');
+    if (
+      autofocusEl instanceof HTMLElement &&
+      !autofocusEl.hasAttribute('disabled') &&
+      !autofocusEl.hidden
+    ) {
+      autofocusEl.focus({ preventScroll: true });
+      return;
+    }
+    const focusables = getFocusableElements(dialog);
+    if (focusables.length > 0) {
+      focusables[0].focus({ preventScroll: true });
+    } else {
+      if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+  };
+
+  const restoreFocus = () => {
+    if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') {
+      previousFocus.focus({ preventScroll: true });
+    }
+    previousFocus = null;
+  };
+
+  /** @param {KeyboardEvent} e */
+  const onKeyDown = (e) => {
+    if (!dialog.open) return;
+    const scope = dialog.parentElement?.classList.contains('j-dialog__backdrop')
+      ? dialog.parentElement
+      : dialog;
+    const target = e.target instanceof Element ? e.target : null;
+    const active = document.activeElement;
+    const isInside =
+      (target && scope.contains(target)) ||
+      (active && scope.contains(active));
+    if (!isInside) return;
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      const openPopover = target?.closest('[popover]:popover-open');
+      if (openPopover && openPopover !== dialog) return;
+      e.preventDefault();
+      e.stopPropagation();
+      requestClose(dialog);
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = getFocusableElements(dialog);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (active === first || !dialog.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialog.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
+  const onOpenChange = () => {
+    const nowOpen = Boolean(dialog.open);
+    if (nowOpen && !wasOpen) {
+      wasOpen = true;
+      previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      document.addEventListener('keydown', onKeyDown, true);
+      focusInside();
+    } else if (!nowOpen && wasOpen) {
+      wasOpen = false;
+      document.removeEventListener('keydown', onKeyDown, true);
+      restoreFocus();
+    }
+  };
+
+  onOpenChange();
+
+  /** @type {MutationObserver | null} */
+  let observer = null;
+  if (typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(onOpenChange);
+    observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  }
+
+  return () => {
+    observer?.disconnect();
+    document.removeEventListener('keydown', onKeyDown, true);
+    if (wasOpen) {
+      wasOpen = false;
+      restoreFocus();
+    }
   };
 }
 

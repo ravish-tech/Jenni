@@ -189,6 +189,7 @@ function retryLoad(event: MouseEvent) {
       :aria-owns="hasRenderedChildren ? groupId : undefined"
       :aria-selected="isSelected ? 'true' : 'false'"
       :aria-disabled="itemDisabled ? 'true' : undefined"
+      :title="props.tooltip ?? props.title ?? props.node?.tooltip ?? props.node?.title ?? undefined"
       :tabindex="tabIndex"
       @click="onRowClick"
       @dblclick="onRowDblClick"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useId, useSlots, watch } from 'vue';
 import { createMenu } from 'jenni-core/behaviors/menu.js';
 import type { FloatingAlign, FloatingSide } from '../overlay/types';
 import { sizeAttr, type Size, type Tone } from './types';
@@ -43,6 +43,7 @@ defineSlots<{
   menu?(props: { close: () => void }): unknown;
 }>();
 
+const attrs = useAttrs();
 const slots = useSlots();
 const menuId = useId();
 const rootEl = ref<HTMLDivElement | null>(null);
@@ -55,6 +56,13 @@ const hasExplicitMenuSlot = computed(() => Boolean(slots.menu));
 const defaultSlotIsMenu = computed(
   () => !hasExplicitMenuSlot.value && props.label !== undefined && Boolean(slots.default),
 );
+const hasCustomPrimarySlot = computed(() => !defaultSlotIsMenu.value && Boolean(slots.default));
+const primaryAriaLabel = computed(() => {
+  if (typeof attrs['aria-label'] === 'string' && attrs['aria-label'].trim()) {
+    return undefined;
+  }
+  return hasCustomPrimarySlot.value && props.label ? props.label : undefined;
+});
 const buttonVariantAttr = computed(() =>
   props.variant && props.variant !== 'solid' ? props.variant : undefined,
 );
@@ -148,6 +156,7 @@ defineExpose({ show, hide, primary: primaryEl, trigger: triggerEl });
       ref="primaryEl"
       :type="type"
       class="j-button j-split-button__primary"
+      :aria-label="primaryAriaLabel"
       :disabled="disabled || undefined"
       :aria-busy="loading ? 'true' : undefined"
       :data-variant="buttonVariantAttr"

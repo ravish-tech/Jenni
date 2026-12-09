@@ -86,4 +86,52 @@
       animation-duration: 2.4s;
     }
   }
+
+  /* Icon badge wrapper (only rendered when badge prop is truthy) */
+  :where(.j-icon-badge-wrap) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+    vertical-align: -0.125em;
+
+    & > :where(.j-icon) {
+      vertical-align: 0;
+    }
+  }
+
+  :where(.j-icon__badge) {
+    position: absolute;
+    inset-block-start: -3px;
+    inset-inline-end: -4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 14px;
+    block-size: 14px;
+    padding-inline: 3px;
+    border-radius: var(--j-radius-full);
+    background-color: var(--j-tone, var(--j-danger));
+    color: var(--j-tone-fg, var(--j-danger-fg));
+    font-family: var(--j-font-sans);
+    font-size: 9px;
+    font-weight: var(--j-weight-semibold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 0 0 1.5px var(--j-bg);
+    pointer-events: none;
+    user-select: none;
+
+    &[data-dot] {
+      inset-block-start: -1px;
+      inset-inline-end: -1px;
+      min-inline-size: 0;
+      inline-size: 7px;
+      block-size: 7px;
+      padding: 0;
+    }
+  }
 }

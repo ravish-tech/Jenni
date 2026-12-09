@@ -221,7 +221,9 @@
     --j-code-fg: oklch(92.5% 0.005 var(--j-hue-neutral));
     --j-code-gutter-bg: oklch(14.2% 0.006 var(--j-hue-neutral));
     --j-code-gutter-fg: oklch(50% 0.008 var(--j-hue-neutral));
-    --j-code-selection: oklch(35% 0.065 var(--j-hue) / 0.55);
+    --j-code-selection: oklch(46% 0.125 var(--j-hue) / 0.58);
+    --j-code-match: oklch(68% 0.125 78 / 0.24);
+    --j-code-match-border: oklch(75% 0.13 78 / 0.45);
     --j-code-line-highlight: oklch(28.5% 0.05 var(--j-hue) / 0.48);
     --j-syntax-keyword: oklch(75% 0.135 295);
     --j-syntax-string: oklch(75% 0.12 155);
@@ -501,5 +503,12 @@
 
   :where(.j-code-tok[data-tok="punctuation"]) {
     color: var(--j-syntax-punctuation);
+  }
+
+  /* Occurrence / search match highlights (CodeMirror & static code blocks) */
+  :where(.j-code-match, .cm-selectionMatch) {
+    background-color: var(--j-code-match);
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--j-code-match-border, transparent);
   }
 }

@@ -9,10 +9,12 @@ import { Icon } from './Icon';
 import { attr, type DisplaySize, type DisplayTone } from './types';
 
 export interface BadgeProps extends ComponentProps<'span'> {
-  variant?: 'soft' | 'solid' | 'outline';
-  size?: DisplaySize;
+  variant?: 'soft' | 'solid' | 'outline' | 'token';
+  size?: 'xs' | DisplaySize;
   /** Semantic tone or `'auto'` for deterministic OKLCH color derived from badge text. */
   tone?: DisplayTone | 'auto';
+  /** Render in monospace font. */
+  mono?: boolean;
   /** Show a leading status dot. */
   dot?: boolean;
   /** Leading icon name resolved via `Icon` / icon registry, or a custom `ReactNode`. */
@@ -45,6 +47,7 @@ export function Badge({
   variant = 'soft',
   size = 'md',
   tone,
+  mono,
   dot,
   icon,
   removable,
@@ -84,6 +87,7 @@ export function Badge({
       data-variant={variant}
       data-size={attr(size, 'md')}
       data-tone={resolvedTone}
+      data-mono={mono ? '' : undefined}
       data-entity-color={entityHue !== undefined ? '' : undefined}
     >
       {dot && <span className="j-badge__dot" aria-hidden="true" />}

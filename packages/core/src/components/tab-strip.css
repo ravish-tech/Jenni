@@ -670,7 +670,6 @@
     position-area: block-end span-inline-end;
     margin-block-start: var(--_offset);
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    position-visibility: anchors-visible;
     transform-origin: top left;
 
     opacity: 0;

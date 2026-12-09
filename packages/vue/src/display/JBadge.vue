@@ -43,6 +43,7 @@ const entityHue = computed<number | undefined>(() => {
     :data-variant="variant"
     :data-size="size === 'md' ? undefined : size"
     :data-tone="tone && tone !== 'auto' ? tone : undefined"
+    :data-mono="mono ? '' : undefined"
     :data-entity-color="entityHue !== undefined ? '' : undefined"
     :style="entityHue !== undefined ? { '--j-entity-hue': String(entityHue) } : undefined"
   >

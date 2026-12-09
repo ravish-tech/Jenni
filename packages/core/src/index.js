@@ -36,6 +36,7 @@ import { initOverlay } from './behaviors/overlay.js';
 export * from './behaviors/layout.js';
 export * from './behaviors/forms.js';
 export * from './behaviors/display.js';
+export * from './behaviors/time.js';
 export * from './behaviors/overlay.js';
 export * from './behaviors/theme.js';
 export * from './behaviors/shortcuts.js';

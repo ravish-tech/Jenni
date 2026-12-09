@@ -5,6 +5,7 @@ export type StatTrend = 'up' | 'down' | 'neutral';
 export type StatVariant = 'surface' | 'outline' | 'ghost';
 export type StatTrendTone = 'auto' | 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 export type StatSize = 'sm' | 'md' | 'lg';
+export type StatState = 'default' | 'unknown';
 export type StatGroupCols = 2 | 3 | 4;
 export type StatGroupVariant = 'cards' | 'divided';
 
@@ -29,6 +30,10 @@ export interface StatProps extends Omit<ComponentProps<'div'>, 'prefix'> {
   variant?: StatVariant;
   /** Density & typographic scale. */
   size?: StatSize;
+  /** Metric availability state (`'unknown'` renders a muted placeholder). */
+  state?: StatState;
+  /** Placeholder text shown when `state="unknown"` (default: `'—'`). */
+  unknownLabel?: string;
   /** Optional header icon badge. */
   icon?: ReactNode;
   /** Optional custom trend content overriding default arrow + delta text. */
@@ -81,6 +86,8 @@ export function Stat({
   helpText,
   variant = 'outline',
   size = 'md',
+  state = 'default',
+  unknownLabel = '—',
   icon,
   trendContent,
   chart,
@@ -89,6 +96,7 @@ export function Stat({
   children,
   ...rest
 }: StatProps) {
+  const isUnknown = state === 'unknown';
   const resolvedTone: Exclude<StatTrendTone, 'auto'> =
     trendTone !== 'auto'
       ? trendTone
@@ -98,7 +106,7 @@ export function Stat({
           ? 'danger'
           : 'neutral';
 
-  const hasValue = value !== undefined || children != null;
+  const hasValue = isUnknown || value !== undefined || children != null;
   const hasDelta = delta !== undefined || trend !== undefined || trendContent != null;
   const hasMeta = hasDelta || Boolean(helpText);
 
@@ -108,6 +116,7 @@ export function Stat({
       className={className ? `j-stat ${className}` : 'j-stat'}
       data-variant={attr(variant, 'outline')}
       data-size={attr(size, 'md')}
+      data-state={isUnknown ? 'unknown' : undefined}
     >
       <div className="j-stat__header">
         <span className="j-stat__label">{label}</span>
@@ -122,13 +131,16 @@ export function Stat({
         <div className="j-stat__primary">
           {hasValue && (
             <div className="j-stat__value">
-              {children ?? (
-                <>
-                  {prefix && <span className="j-stat__affix">{prefix}</span>}
-                  <span>{value}</span>
-                  {suffix && <span className="j-stat__affix">{suffix}</span>}
-                </>
-              )}
+              {children ??
+                (isUnknown ? (
+                  <span>{unknownLabel}</span>
+                ) : (
+                  <>
+                    {prefix && <span className="j-stat__affix">{prefix}</span>}
+                    <span>{value}</span>
+                    {suffix && <span className="j-stat__affix">{suffix}</span>}
+                  </>
+                ))}
             </div>
           )}
 

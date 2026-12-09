@@ -7,9 +7,11 @@ export type JDisplayTone = 'accent' | 'neutral' | 'danger' | 'success' | 'warnin
 export type JDisplaySize = 'sm' | 'md' | 'lg';
 
 export interface JBadgeProps {
-  variant?: 'soft' | 'solid' | 'outline';
-  size?: JDisplaySize;
+  variant?: 'soft' | 'solid' | 'outline' | 'token';
+  size?: 'xs' | JDisplaySize;
   tone?: JDisplayTone | 'auto';
+  /** Render in monospace font. */
+  mono?: boolean;
   /** Leading icon name resolved via JIcon / icon registry. */
   icon?: string;
   /** Show a leading status dot. */
@@ -27,7 +29,7 @@ export interface JBadgeProps {
 }
 
 export type JAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-export type JAvatarStatus = 'online' | 'busy' | 'away' | 'offline';
+export type JAvatarStatus = 'online' | 'busy' | 'away' | 'offline' | JDisplayTone;
 
 export interface JAvatarProps {
   src?: string;
@@ -41,6 +43,8 @@ export interface JAvatarProps {
   /** Semantic tone or `'auto'` for deterministic OKLCH color derived from `name`. */
   tone?: JDisplayTone | 'auto';
   status?: JAvatarStatus;
+  /** Custom accessible label for the status indicator dot (defaults to `status`). */
+  statusLabel?: string;
   /** Deterministic per-author/entity color seed (`true` hashes `name || initials || alt`). */
   colorSeed?: string | boolean;
   /** Alias for `colorSeed={true}`. */
@@ -60,6 +64,10 @@ export interface JCardProps {
   as?: string;
   variant?: 'surface' | 'outline' | 'ghost' | 'elevated';
   size?: JDisplaySize;
+  /** Semantic tone tint for the card border and surface. */
+  tone?: JDisplayTone;
+  /** Highlight card as selected. */
+  selected?: boolean;
   title?: string;
   description?: string;
   /** Force the interactive hover state (e.g. a clickable div). */
@@ -110,6 +118,8 @@ export interface JProgressProps {
   max?: number;
   size?: JDisplaySize;
   tone?: JDisplayTone;
+  /** Custom bar fill color (`--j-progress-color`). */
+  color?: string;
   label?: string;
   /** Multi-segment stacked progress items. */
   segments?: ProgressSegment[];
@@ -243,12 +253,14 @@ export interface JEmptyStateProps {
 /* ---- Table & Data Table ---- */
 
 export type JTableVariant = 'surface' | 'outline' | 'striped' | 'plain';
+export type JTableLayout = 'auto' | 'fixed';
 export type JTableAlign = 'start' | 'center' | 'end';
 export type JTableSortDirection = 'asc' | 'desc';
 
 export interface JTableProps {
   variant?: JTableVariant;
   size?: JDisplaySize;
+  layout?: JTableLayout;
   hover?: boolean;
   stickyHeader?: boolean;
   pinFirst?: boolean;
@@ -337,6 +349,10 @@ export interface JTreeNode {
   label: string;
   icon?: 'folder' | 'file' | string;
   meta?: string;
+  /** Optional tooltip text shown on hover. */
+  tooltip?: string;
+  /** Alias for `tooltip` (native title attribute). */
+  title?: string;
   disabled?: boolean;
   /** Marks a node whose children are loaded asynchronously on first expand. */
   lazy?: boolean;
@@ -349,6 +365,8 @@ export interface JTreeNode {
 
 export interface JTreeViewProps {
   nodes?: JTreeNode[];
+  /** Alias for `nodes`. */
+  items?: JTreeNode[];
   multiple?: boolean;
   guides?: boolean;
   size?: JDisplaySize;
@@ -372,6 +390,8 @@ export interface JTreeItemProps {
   label?: string;
   icon?: 'folder' | 'file' | string;
   meta?: string;
+  tooltip?: string;
+  title?: string;
   disabled?: boolean;
   defaultExpanded?: boolean;
   lazy?: boolean;

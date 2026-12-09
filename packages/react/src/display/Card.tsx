@@ -1,11 +1,15 @@
 import type { ElementType, ReactNode, ComponentPropsWithoutRef } from 'react';
-import { attr, type DisplaySize } from './types';
+import { attr, type DisplaySize, type DisplayTone } from './types';
 
 type CardOwnProps<T extends ElementType> = {
   /** Element to render. `a` and `button` make the card interactive. */
   as?: T;
   variant?: 'surface' | 'outline' | 'ghost' | 'elevated';
   size?: DisplaySize;
+  /** Semantic tone tint for the card border and surface. */
+  tone?: DisplayTone;
+  /** Highlight card as selected. */
+  selected?: boolean;
   title?: ReactNode;
   description?: ReactNode;
   /** Top-right header slot (e.g. a menu button). */
@@ -27,7 +31,7 @@ export type CardProps<T extends ElementType = 'div'> = CardOwnProps<T> &
   Omit<ComponentPropsWithoutRef<T>, keyof CardOwnProps<T>>;
 
 export function Card<T extends ElementType = 'div'>({
-  as, variant = 'surface', size = 'md', title, description, action, media, footer, footerDivider,
+  as, variant = 'surface', size = 'md', tone, selected, title, description, action, media, footer, footerDivider,
   interactive, flush, bodyFlush, className, children, ...rest
 }: CardProps<T>) {
   const Tag: ElementType = as ?? 'div';
@@ -42,6 +46,9 @@ export function Card<T extends ElementType = 'div'>({
       className={className ? `j-card ${className}` : 'j-card'}
       data-variant={attr(variant, 'surface')}
       data-size={attr(size, 'md')}
+      data-tone={tone}
+      data-selected={selected ? '' : undefined}
+      aria-selected={selected ? 'true' : undefined}
       data-interactive={interactive ? '' : undefined}
       data-flush={flush || bodyFlush ? '' : undefined}
     >

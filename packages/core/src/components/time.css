@@ -1,0 +1,21 @@
+/*
+ * Time — <time class="j-time" datetime="2026-01-01T00:00:00.000Z">2 minutes ago</time>
+ *   data-mono:    render in monospace font
+ *   data-invalid: muted fallback styling when timestamp is invalid
+ */
+@layer jenni.components {
+  :where(.j-time) {
+    display: inline;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: inherit;
+  }
+
+  :where(.j-time[data-mono]) {
+    font-family: var(--j-font-mono);
+  }
+
+  :where(.j-time[data-invalid]) {
+    color: var(--j-fg-subtle);
+  }
+}

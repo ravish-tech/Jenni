@@ -4,6 +4,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  type CSSProperties,
   type ComponentProps,
   type KeyboardEvent,
   type MouseEvent,
@@ -180,12 +181,28 @@ export interface TabProps extends Omit<ComponentProps<'button'>, 'value'> {
   value: string;
   /** Leading icon name resolved via Icon / icon registry. */
   icon?: string;
+  /** Custom accent color for this tab (`--j-tab-color`). */
+  color?: string;
 }
 
-export function Tab({ value, icon, disabled, className, onClick, children, ref, ...rest }: TabProps) {
+export function Tab({
+  value,
+  icon,
+  color,
+  disabled,
+  className,
+  style,
+  onClick,
+  children,
+  ref,
+  ...rest
+}: TabProps) {
   const ctx = use(TabsContext);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const selected = ctx?.value === value;
+  const mergedStyle: CSSProperties | undefined = color
+    ? ({ '--j-tab-color': color, ...style } as CSSProperties)
+    : style;
 
   useLayoutEffect(() => {
     ctx?.registerTabEl(btnRef.current, value);
@@ -210,6 +227,8 @@ export function Tab({ value, icon, disabled, className, onClick, children, ref, 
       tabIndex={selected ? 0 : -1}
       disabled={disabled}
       data-value={value}
+      data-color={color ? '' : undefined}
+      style={mergedStyle}
       onClick={handleClick}
     >
       {icon ? <Icon name={icon} /> : null}

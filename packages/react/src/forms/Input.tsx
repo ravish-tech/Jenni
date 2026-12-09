@@ -17,6 +17,8 @@ export interface InputProps extends Omit<ComponentProps<'input'>, 'size' | 'pref
   size?: Size;
   tone?: Tone;
   invalid?: boolean;
+  /** Render without visible background, border, or inset highlight. */
+  borderless?: boolean;
   /** Show an inline clear button whenever the value is non-empty. */
   clearable?: boolean;
   /** Accessible label for the clear button (default: `'Clear input'`). */
@@ -33,6 +35,7 @@ export function Input({
   size,
   tone,
   invalid,
+  borderless,
   clearable,
   clearLabel = 'Clear input',
   prefix,
@@ -114,6 +117,7 @@ export function Input({
         style={style}
         data-size={sizeAttr(size)}
         data-tone={tone}
+        data-borderless={borderless ? '' : undefined}
         onChange={handleChange}
         onInput={handleInput}
         {...rest}
@@ -135,6 +139,7 @@ export function Input({
       style={style}
       data-size={sizeAttr(size)}
       data-tone={tone}
+      data-borderless={borderless ? '' : undefined}
       onPointerDown={focusInput}
     >
       {prefix != null && <span className="j-input-group__addon">{prefix}</span>}

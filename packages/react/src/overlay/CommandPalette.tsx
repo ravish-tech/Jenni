@@ -47,6 +47,8 @@ export interface CommandPaletteProps
   showEsc?: boolean;
   breadcrumbs?: string[];
   filter?: (item: CommandItem, query: string) => boolean;
+  /** Value (or resolver) of an enabled visible item to highlight on open or filter update instead of the first item. */
+  preselect?: string | ((items: CommandItem[], query: string) => string | null | undefined);
   onSelect?: (item: CommandItem) => void;
   onBack?: () => void;
   onBreadcrumbClick?: (index: number) => void;
@@ -148,6 +150,7 @@ export function CommandPalette({
   showEsc = true,
   breadcrumbs,
   filter,
+  preselect,
   onSelect,
   onBack,
   onBreadcrumbClick,
@@ -265,16 +268,27 @@ export function CommandPalette({
     [breadcrumbs, pageStack.length, onBack, onBreadcrumbClick, setQuery],
   );
 
+  const preselectRef = useRef(preselect);
+  preselectRef.current = preselect;
+
   useEffect(() => {
     if (isSlotMode) return;
     if (!enabledItems.length) {
       setActiveValue(null);
       return;
     }
-    if (!enabledItems.some((i) => i.value === activeValue)) {
-      setActiveValue(enabledItems[0]!.value);
+    const ps = preselectRef.current;
+    if (ps) {
+      const candidate = typeof ps === 'function' ? ps(enabledItems, curQuery) : ps;
+      if (candidate && enabledItems.some((i) => i.value === candidate)) {
+        setActiveValue(candidate);
+        return;
+      }
     }
-  }, [enabledItems, activeValue, isSlotMode]);
+    setActiveValue((prev) =>
+      prev && enabledItems.some((i) => i.value === prev) ? prev : enabledItems[0]!.value,
+    );
+  }, [enabledItems, curQuery, isOpen, isSlotMode]);
 
   useEffect(() => {
     if (!activeValue || !listRef.current) return;

@@ -71,6 +71,6 @@ const showImage = computed(() => !!props.src && state.value !== 'error');
         </svg>
       </slot>
     </span>
-    <span v-if="status" class="j-avatar__status" :data-status="status" role="img" :aria-label="status" />
+    <span v-if="status" class="j-avatar__status" :data-status="status" role="img" :aria-label="statusLabel ?? status" />
   </span>
 </template>

@@ -13,6 +13,10 @@ const props = withDefaults(
     role?: MenuItemRole;
     /** Leading icon name resolved via JIcon / icon registry. */
     icon?: string;
+    /** Optional secondary description rendered stacked below the label. */
+    subtitle?: string;
+    /** Optional trailing text/content rendered before shortcut. */
+    trailing?: string;
     shortcut?: string;
     tone?: MenuItemTone;
     inset?: boolean;
@@ -25,7 +29,13 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ select: [event: CustomEvent] }>();
-defineSlots<{ default?(): unknown; icon?(): unknown; shortcut?(): unknown }>();
+defineSlots<{
+  default?(): unknown;
+  icon?(): unknown;
+  subtitle?(): unknown;
+  trailing?(): unknown;
+  shortcut?(): unknown;
+}>();
 
 const el = ref<HTMLElement | null>(null);
 const tag = computed(() => props.as ?? (props.href ? 'a' : 'button'));
@@ -67,7 +77,14 @@ onBeforeUnmount(() => el.value?.removeEventListener('j-select', onSelect));
     <span v-if="$slots.icon || icon" class="j-menu__icon" aria-hidden="true">
       <slot name="icon"><JIcon v-if="icon" :name="icon" /></slot>
     </span>
-    <slot />
+    <span v-if="subtitle || $slots.subtitle" class="j-menu__content">
+      <span class="j-menu__title"><slot /></span>
+      <span class="j-menu__subtitle"><slot name="subtitle">{{ subtitle }}</slot></span>
+    </span>
+    <slot v-else />
+    <span v-if="trailing || $slots.trailing" class="j-menu__trailing">
+      <slot name="trailing">{{ trailing }}</slot>
+    </span>
     <kbd v-if="shortcut || $slots.shortcut" class="j-menu__shortcut">
       <slot name="shortcut">{{ shortcut }}</slot>
     </kbd>

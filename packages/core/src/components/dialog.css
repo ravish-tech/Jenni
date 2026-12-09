@@ -10,7 +10,7 @@
  *     <footer class="j-dialog__footer">…</footer>
  *     <button class="j-dialog__close" commandfor="dlg" command="close" aria-label="Close">…</button>
  *   </dialog>
- * Options: data-size = sm | md | lg. Public props: --j-dialog-width.
+ * Options: data-size = sm | md | lg | fullscreen, data-position = center | top, data-contained. Public props: --j-dialog-width.
  * Native: focus trap, Escape, focus restore. CSS: scroll lock, blur backdrop.
  * Below 40rem the dialog docks to the bottom as a sheet.
  */
@@ -78,17 +78,75 @@
 
     &[data-size="sm"] { --_w: var(--j-dialog-width, 25rem); }
     &[data-size="lg"] { --_w: var(--j-dialog-width, 44rem); }
+    &[data-size="fullscreen"] {
+      inline-size: calc(100vw - var(--j-space-8));
+      max-inline-size: none;
+      block-size: calc(100dvh - var(--j-space-8));
+      max-block-size: none;
+    }
+    &[data-position="top"] {
+      margin-block: clamp(var(--j-space-6), 10vh, var(--j-space-16)) auto;
+    }
+    &[data-contained] {
+      position: absolute;
+      inset: 0;
+      width: min(var(--_w), 100% - var(--j-space-8));
+      max-height: min(100% - var(--j-space-8), 52rem);
+    }
+    &[data-contained][data-size="fullscreen"] {
+      inline-size: calc(100% - var(--j-space-8));
+      block-size: calc(100% - var(--j-space-8));
+    }
 
     @media (width < 40rem) {
-      --_from: 0 16px;
-      margin: auto 0 0;
-      width: 100%;
-      max-height: calc(100dvh - var(--j-space-8));
-      border-width: 1px 0 0;
-      border-radius: var(--_radius) var(--_radius) 0 0;
-      scale: 1;
-      &[open] { @starting-style { scale: 1; } }
+      &:not([data-size="fullscreen"], [data-contained]) {
+        --_from: 0 16px;
+        margin: auto 0 0;
+        width: 100%;
+        max-height: calc(100dvh - var(--j-space-8));
+        border-width: 1px 0 0;
+        border-radius: var(--_radius) var(--_radius) 0 0;
+        scale: 1;
+      }
+      &:not([data-size="fullscreen"], [data-contained])[open] { @starting-style { scale: 1; } }
     }
+  }
+
+  /* Contained modal backdrop: scopes scrim to nearest positioned ancestor instead of viewport. */
+  :where(.j-dialog__backdrop) {
+    position: absolute;
+    inset: 0;
+    z-index: var(--j-z-modal);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: var(--j-space-4);
+    background: var(--j-overlay);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+
+    &[data-open],
+    &:has(> .j-dialog[open]) {
+      display: flex;
+    }
+
+    &:has(> .j-dialog[data-position="top"]) {
+      align-items: flex-start;
+    }
+  }
+  :where(.j-dialog__backdrop > .j-dialog[data-contained]) {
+    position: relative;
+    inset: auto;
+    margin: auto;
+    width: min(var(--_w), 100%);
+    max-height: 100%;
+  }
+  :where(.j-dialog__backdrop > .j-dialog[data-contained][data-position="top"]) {
+    margin-block: clamp(var(--j-space-4), 8%, var(--j-space-12)) auto;
+  }
+  :where(.j-dialog__backdrop > .j-dialog[data-contained][data-size="fullscreen"]) {
+    inline-size: 100%;
+    block-size: 100%;
   }
 
   /* Scroll lock while any modal dialog is open. No layout shift. */
@@ -102,8 +160,21 @@
     flex-direction: column;
     gap: var(--j-space-1);
     padding: var(--_pad) var(--_pad) 0;
-    /* keep text clear of the close button */
+  }
+  :where(.j-dialog__header:has(> .j-dialog__close)) {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--j-space-3);
+  }
+  :where(.j-dialog:has(> .j-dialog__close) > .j-dialog__header) {
     padding-inline-end: calc(var(--_pad) + var(--j-space-8));
+  }
+  :where(.j-dialog__header-text) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--j-space-1);
+    flex: 1 1 auto;
+    min-inline-size: 0;
   }
   :where(.j-dialog__title) {
     font-size: var(--j-text-lg);
@@ -144,13 +215,12 @@
   :where(.j-dialog__footer > [data-spacer]) { margin-inline-end: auto; }
 
   :where(.j-dialog__close) {
-    position: absolute;
-    top: var(--j-space-3);
-    right: var(--j-space-3);
     display: grid;
     place-items: center;
+    flex-shrink: 0;
     width: var(--j-control-sm);
     height: var(--j-control-sm);
+    margin-inline-start: auto;
     padding: 0;
     border: 0;
     border-radius: var(--j-radius-sm);
@@ -161,5 +231,11 @@
     &:hover { background: var(--j-surface-3); color: var(--j-fg); }
     &:active { background: var(--j-border); }
     & > svg { width: 16px; height: 16px; }
+  }
+  :where(.j-dialog > .j-dialog__close) {
+    position: absolute;
+    inset-block-start: var(--j-space-3);
+    inset-inline-end: var(--j-space-3);
+    margin-inline-start: 0;
   }
 }

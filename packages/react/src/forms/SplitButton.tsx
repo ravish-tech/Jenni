@@ -147,10 +147,20 @@ export function SplitButton({
 
   const hasExplicitMenu = menuProp !== undefined;
   const childrenIsMenu = !hasExplicitMenu && label != null && children !== undefined;
+  const hasCustomPrimaryChildren = !childrenIsMenu && children !== undefined;
 
   const primaryContent = childrenIsMenu
     ? label
-    : label ?? (typeof children === 'function' ? children({ close }) : children);
+    : hasCustomPrimaryChildren
+      ? typeof children === 'function'
+        ? children({ close })
+        : children
+      : label;
+
+  const primaryAriaLabel =
+    hasCustomPrimaryChildren && typeof label === 'string' && !rest['aria-label']
+      ? label
+      : undefined;
 
   const rawMenuContent = hasExplicitMenu ? menuProp : childrenIsMenu ? children : null;
   const resolvedMenuContent =
@@ -168,6 +178,7 @@ export function SplitButton({
       <button
         type={type}
         className="j-button j-split-button__primary"
+        aria-label={primaryAriaLabel}
         disabled={disabled}
         aria-busy={loading || undefined}
         data-variant={buttonVariant}

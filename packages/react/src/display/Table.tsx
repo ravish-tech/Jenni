@@ -55,10 +55,13 @@ interface TableSectionsContextValue {
 
 const TableSectionsContext = createContext<TableSectionsContextValue | null>(null);
 
+export type TableLayout = 'auto' | 'fixed';
+
 export interface TableProps extends Omit<ComponentProps<'table'>, 'caption' | 'ref'> {
   ref?: Ref<TableHandle>;
   variant?: TableVariant;
   size?: DisplaySize;
+  layout?: TableLayout;
   hover?: boolean;
   stickyHeader?: boolean;
   pinFirst?: boolean;
@@ -75,6 +78,7 @@ export function Table({
   ref,
   variant = 'surface',
   size = 'md',
+  layout = 'auto',
   hover = false,
   stickyHeader = false,
   pinFirst = false,
@@ -226,6 +230,7 @@ export function Table({
           ref={tableRef}
           className={className ? `j-table ${className}` : 'j-table'}
           data-j-managed={hasSections || isControlled ? '' : undefined}
+          data-layout={attr(layout, 'auto')}
           data-pin-first={pinFirst ? '' : undefined}
           data-pin-last={pinLast ? '' : undefined}
         >

@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref, watch } from 'vue';
+import {
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  provide,
+  ref,
+  useId,
+  useSlots,
+  watch,
+  type PropType,
+  type VNode,
+} from 'vue';
 import { treeKeydown } from 'jenni-core/behaviors/tree-view.js';
 import JIcon from './JIcon.vue';
-import JTreeItem from './JTreeItem.vue';
 import JVirtualList, { type JVirtualListHandle } from './JVirtualList.vue';
 import { TREE_VIEW_KEY, type JTreeNode, type JTreeViewProps } from './types';
 
@@ -46,6 +57,9 @@ const emit = defineEmits<{
 
 const model = defineModel<string | string[]>();
 const expandedModel = defineModel<string[]>('expanded');
+const slots = useSlots();
+const treeIdPrefix = useId();
+const resolvedNodes = computed(() => props.nodes ?? props.items);
 
 function toArray(val: string | string[] | undefined): string[] {
   if (Array.isArray(val)) return val.filter(Boolean);
@@ -86,7 +100,7 @@ function resolveNode(
   explicitNode?: JTreeNode,
   itemEl?: HTMLElement | null,
 ): JTreeNode | undefined {
-  const found = explicitNode ?? findInList(props.nodes, value) ?? nodeRegistry.get(value);
+  const found = explicitNode ?? findInList(resolvedNodes.value, value) ?? nodeRegistry.get(value);
   if (found) return found;
   if (itemEl?.hasAttribute('data-lazy')) {
     const labelText = itemEl.querySelector('.j-tree__label')?.textContent?.trim() ?? value;
@@ -306,7 +320,9 @@ provide(TREE_VIEW_KEY, {
 const treeEl = ref<HTMLElement | null>(null);
 const virtualRef = ref<JVirtualListHandle | null>(null);
 
-const isVirtualMode = computed(() => Boolean(props.virtual && props.nodes && props.nodes.length > 0));
+const isVirtualMode = computed(() =>
+  Boolean(props.virtual && resolvedNodes.value && resolvedNodes.value.length > 0),
+);
 const effectiveVirtualRowHeight = computed(() => {
   if (props.rowHeight != null && props.rowHeight > 0) return props.rowHeight;
   if (props.size === 'sm') return 28;
@@ -334,7 +350,7 @@ function resolveVirtualIcon(node: JTreeNode): string {
 }
 
 const flatRows = computed<FlatTreeRow[]>(() => {
-  if (!isVirtualMode.value || !props.nodes) return [];
+  if (!isVirtualMode.value || !resolvedNodes.value) return [];
   const out: FlatTreeRow[] = [];
   const walk = (list: JTreeNode[], depth: number, parentId?: string) => {
     const setSize = list.length;
@@ -372,7 +388,7 @@ const flatRows = computed<FlatTreeRow[]>(() => {
       }
     }
   };
-  walk(props.nodes, 0, undefined);
+  walk(resolvedNodes.value, 0, undefined);
   return out;
 });
 
@@ -592,6 +608,233 @@ function onKeydown(event: KeyboardEvent) {
     }
   }
 }
+
+watch(
+  [isVirtualMode, resolvedNodes],
+  ([virt, list]) => {
+    if (virt || !list || list.length === 0) return;
+    if (focusedValue.value === undefined) {
+      const first = list.find((n) => !n.disabled);
+      if (first) focusedValue.value = first.id;
+    }
+    if (props.loadChildren) {
+      const walkInitial = (items: JTreeNode[]) => {
+        for (const n of items) {
+          const isLazy = Boolean(n.lazy || n.hasChildren);
+          const hasStatic = Boolean(n.children && n.children.length > 0);
+          const hasCached = Object.prototype.hasOwnProperty.call(loadedChildrenMap.value, n.id);
+          if (
+            isLazy &&
+            !hasStatic &&
+            !hasCached &&
+            !loadErrorMap.value[n.id] &&
+            expandedSet.value.has(n.id) &&
+            !inFlightMap.has(n.id)
+          ) {
+            void runLazyLoad(n.id, n);
+          }
+          if (n.children && n.children.length > 0) walkInitial(n.children);
+        }
+      };
+      walkInitial(list);
+    }
+  },
+  { immediate: true },
+);
+
+function renderIconVNode(iconName: string): VNode | null {
+  if (iconName === 'none') return null;
+  if (iconName === 'folder') {
+    return h(
+      'svg',
+      {
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': '1.5',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      },
+      [
+        h('path', {
+          d: 'M2 4.5A1.5 1.5 0 0 1 3.5 3h2.88a1.5 1.5 0 0 1 1.06.44l.94.94a1 1 0 0 0 .7.29h3.42A1.5 1.5 0 0 1 14 6.17v5.33A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5v-7Z',
+        }),
+      ],
+    );
+  }
+  if (iconName === 'file') {
+    return h(
+      'svg',
+      {
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': '1.5',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      },
+      [
+        h('path', {
+          d: 'M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V6L9.5 2Z',
+        }),
+        h('path', { d: 'M9 2v4h4' }),
+      ],
+    );
+  }
+  return h(JIcon, { name: iconName });
+}
+
+const DataTreeBranch = defineComponent({
+  name: 'JTreeDataBranch',
+  props: {
+    node: { type: Object as PropType<JTreeNode>, required: true },
+    depth: { type: Number, required: true },
+  },
+  setup(branchProps): () => VNode {
+    return () => {
+      const node = branchProps.node;
+      const depth = branchProps.depth;
+      const isLazy = Boolean(node.lazy || node.hasChildren);
+      const staticChildren = node.children;
+      const loadedChildren = loadedChildrenMap.value[node.id];
+      const effectiveChildren =
+        staticChildren && staticChildren.length > 0 ? staticChildren : loadedChildren;
+      const hasLoadedEmpty =
+        loadedChildren !== undefined &&
+        loadedChildren.length === 0 &&
+        (!staticChildren || staticChildren.length === 0);
+      const hasBranch = nodeHasBranch(node);
+      const loadError = loadErrorMap.value[node.id];
+      const hasRenderedChildren = Boolean(
+        (effectiveChildren && effectiveChildren.length > 0) || loadError,
+      );
+      const isLoading = Boolean(node.loading || loadingSet.value.has(node.id));
+      const isExpanded = expandedSet.value.has(node.id);
+      const isSelected = selectedSet.value.has(node.id);
+      const tabIndex = node.disabled ? -1 : focusedValue.value === node.id ? 0 : -1;
+      const iconName = resolveVirtualIcon(node);
+      const groupId = `${treeIdPrefix}-grp-${node.id}`;
+      const tooltipText = node.tooltip ?? node.title;
+      const slotProps = { node, depth, expanded: isExpanded, selected: isSelected };
+
+      const chevronVNode =
+        hasBranch || isLoading
+          ? h(
+              'button',
+              {
+                type: 'button',
+                class: 'j-tree__chevron j-tree__toggle',
+                'data-loading': isLoading ? '' : undefined,
+                tabindex: -1,
+                'aria-hidden': 'true',
+                onClick: (ev: MouseEvent) => onVirtualChevronClick(node, ev),
+              },
+              isLoading
+                ? [h('span', { class: 'j-tree__spinner', 'aria-hidden': 'true' })]
+                : [
+                    h(
+                      'svg',
+                      {
+                        viewBox: '0 0 16 16',
+                        fill: 'none',
+                        stroke: 'currentColor',
+                        'stroke-width': '1.75',
+                        'stroke-linecap': 'round',
+                        'stroke-linejoin': 'round',
+                      },
+                      [h('path', { d: 'M6.25 4.25 10 8l-3.75 3.75' })],
+                    ),
+                  ],
+            )
+          : h('span', { class: 'j-tree__spacer', 'aria-hidden': 'true' });
+
+      const iconVNode =
+        iconName !== 'none'
+          ? h('span', { class: 'j-tree__icon', 'aria-hidden': 'true' }, [
+              renderIconVNode(iconName),
+            ])
+          : null;
+
+      const labelContent = slots.label ? slots.label(slotProps) : node.label;
+      const labelVNode = h('span', { class: 'j-tree__label' }, labelContent);
+
+      const metaVNode =
+        slots.meta || node.meta
+          ? h(
+              'span',
+              { class: 'j-tree__meta' },
+              slots.meta ? slots.meta(slotProps) : node.meta,
+            )
+          : null;
+
+      const rowVNode = h(
+        'div',
+        {
+          class: 'j-tree__item',
+          role: 'treeitem',
+          title: tooltipText || undefined,
+          'data-value': node.id,
+          'data-lazy': isLazy ? '' : undefined,
+          'data-loaded-empty': hasLoadedEmpty ? '' : undefined,
+          'aria-expanded': hasBranch ? (isExpanded ? 'true' : 'false') : undefined,
+          'aria-busy': isLoading ? 'true' : undefined,
+          'aria-owns': hasRenderedChildren ? groupId : undefined,
+          'aria-selected': isSelected ? 'true' : 'false',
+          'aria-disabled': node.disabled ? 'true' : undefined,
+          tabindex: tabIndex,
+          onClick: () => onVirtualRowClick(node),
+          onDblclick: (ev: MouseEvent) => onVirtualRowDblClick(node, ev),
+          onContextmenu: (ev: MouseEvent) => onVirtualRowContextMenu(node, ev),
+          onFocus: () => {
+            if (!node.disabled) focusedValue.value = node.id;
+          },
+        },
+        [chevronVNode, iconVNode, labelVNode, metaVNode],
+      );
+
+      const branchVNode = hasRenderedChildren
+        ? h('div', { class: 'j-tree__branch', role: 'none' }, [
+            h(
+              'ul',
+              { id: groupId, class: 'j-tree__group', role: 'group' },
+              loadError
+                ? [
+                    h(
+                      'li',
+                      {
+                        class: 'j-tree__error',
+                        role: 'treeitem',
+                        tabindex: -1,
+                        'data-error-for': node.id,
+                      },
+                      [
+                        h('span', { class: 'j-tree__error-text' }, loadError),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'j-tree__retry',
+                            onClick: (ev: MouseEvent) => {
+                              ev.stopPropagation();
+                              void retryLoad(node.id, node);
+                            },
+                          },
+                          'Retry',
+                        ),
+                      ],
+                    ),
+                  ]
+                : (effectiveChildren ?? []).map((child) =>
+                    h(DataTreeBranch, { key: child.id, node: child, depth: depth + 1 }),
+                  ),
+            ),
+          ])
+        : null;
+
+      return h('li', { class: 'j-tree__node', role: 'none' }, [rowVNode, branchVNode]);
+    };
+  },
+});
 </script>
 
 <template>
@@ -635,6 +878,7 @@ function onKeydown(event: KeyboardEvent) {
         v-else
         class="j-tree__item"
         role="treeitem"
+        :title="row.node.tooltip ?? row.node.title ?? undefined"
         :data-value="row.node.id"
         :data-lazy="row.node.lazy || row.node.hasChildren ? '' : undefined"
         :aria-level="row.depth + 1"
@@ -708,8 +952,24 @@ function onKeydown(event: KeyboardEvent) {
           <JIcon v-else :name="resolveVirtualIcon(row.node)" />
         </span>
 
-        <span class="j-tree__label">{{ row.node.label }}</span>
-        <span v-if="row.node.meta" class="j-tree__meta">{{ row.node.meta }}</span>
+        <span class="j-tree__label">
+          <slot
+            name="label"
+            :node="row.node"
+            :depth="row.depth"
+            :expanded="expandedSet.has(row.node.id)"
+            :selected="selectedSet.has(row.node.id)"
+          >{{ row.node.label }}</slot>
+        </span>
+        <span v-if="row.node.meta || $slots.meta" class="j-tree__meta">
+          <slot
+            name="meta"
+            :node="row.node"
+            :depth="row.depth"
+            :expanded="expandedSet.has(row.node.id)"
+            :selected="selectedSet.has(row.node.id)"
+          >{{ row.node.meta }}</slot>
+        </span>
       </div>
     </template>
   </JVirtualList>
@@ -726,8 +986,13 @@ function onKeydown(event: KeyboardEvent) {
     :data-tone="tone"
     @keydown="onKeydown"
   >
-    <template v-if="nodes && nodes.length">
-      <JTreeItem v-for="node in nodes" :key="node.id" :node="node" />
+    <template v-if="resolvedNodes && resolvedNodes.length">
+      <DataTreeBranch
+        v-for="node in resolvedNodes"
+        :key="node.id"
+        :node="node"
+        :depth="0"
+      />
     </template>
     <slot v-else />
   </ul>

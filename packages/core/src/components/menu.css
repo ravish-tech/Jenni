@@ -122,6 +122,48 @@
   :where(.j-menu__item:focus) :where(.j-menu__icon, svg, .j-icon) { color: currentColor; }
   :where(.j-menu__item[data-tone="danger"]) :where(.j-menu__icon, svg, .j-icon) { color: currentColor; }
 
+  :where(.j-menu__content) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  :where(.j-menu__title) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: var(--j-leading-tight);
+  }
+
+  :where(.j-menu__subtitle) {
+    color: var(--j-fg-muted);
+    font-size: var(--j-text-xs);
+    line-height: var(--j-leading-tight);
+    white-space: normal;
+  }
+
+  :where(.j-menu__item:has(.j-menu__subtitle)) {
+    align-items: flex-start;
+    padding-block: var(--j-space-1-5);
+  }
+
+  :where(.j-menu__item:has(.j-menu__subtitle)) :where(.j-menu__icon, .j-menu__trailing, .j-menu__shortcut) {
+    margin-block-start: 2px;
+  }
+
+  :where(.j-menu__trailing) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--j-gap-inline);
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--j-space-3);
+    color: var(--j-fg-muted);
+    font-size: var(--j-text-xs);
+  }
+
   :where(.j-menu__shortcut) {
     margin-inline-start: auto;
     padding-inline-start: var(--j-space-4);
@@ -130,6 +172,11 @@
     font-size: var(--j-text-xs);
     letter-spacing: 0.06em;
     font-variant-numeric: tabular-nums;
+  }
+
+  :where(.j-menu__trailing + .j-menu__shortcut) {
+    margin-inline-start: 0;
+    padding-inline-start: var(--j-space-2);
   }
 
   :where(.j-menu__label) {

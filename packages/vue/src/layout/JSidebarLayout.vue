@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, readonly, ref, useSlots, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, readonly, ref, useSlots, watch } from 'vue';
 import JIcon from '../display/JIcon.vue';
 import JContextMenu from '../overlay/JContextMenu.vue';
 import JDropdownItem from '../overlay/JDropdownItem.vue';
@@ -14,16 +14,25 @@ import {
 
 export type { JSidebarState, JSidebarLayoutProps, JSidebarLayoutExpose };
 
-const props = withDefaults(defineProps<JSidebarLayoutProps>(), {
-  as: 'div',
-  defaultWidth: 260,
-  min: 180,
-  max: 600,
-  initialState: 'open',
-  toggleLabel: 'sidebar',
-  sidebarAriaLabel: 'Sidebar',
-  bordered: false,
-});
+const props = withDefaults(
+  defineProps<
+    JSidebarLayoutProps & {
+      /** Minimum width in pixels reserved for the main pane when the container shrinks (default `200`). */
+      minMainWidth?: number;
+    }
+  >(),
+  {
+    as: 'div',
+    defaultWidth: 260,
+    min: 180,
+    max: 600,
+    minMainWidth: 200,
+    initialState: 'open',
+    toggleLabel: 'sidebar',
+    sidebarAriaLabel: 'Sidebar',
+    bordered: false,
+  },
+);
 
 const emit = defineEmits<{
   'update:state': [state: JSidebarState];
@@ -36,6 +45,8 @@ const slots = useSlots();
 const rootRef = ref<HTMLElement | { $el?: unknown } | null>(null);
 const edgeMenuRef = ref<InstanceType<typeof JContextMenu> | null>(null);
 const isDragging = ref(false);
+const containerWidth = ref(0);
+let resizeObserver: ResizeObserver | null = null;
 
 function resolveRootEl(): HTMLElement | null {
   const val = rootRef.value;
@@ -49,6 +60,10 @@ const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo
 
 const resolvedMin = computed(() => Math.max(80, Number(props.min) || 180));
 const resolvedMax = computed(() => Math.max(resolvedMin.value, Number(props.max) || 600));
+const resolvedMinMain = computed(() => {
+  const n = Number(props.minMainWidth);
+  return Number.isFinite(n) ? Math.max(0, n) : 200;
+});
 const hasRail = computed(() => Boolean(slots.rail));
 
 function isValidState(val: unknown): val is JSidebarState {
@@ -107,6 +122,13 @@ const currentState = computed<JSidebarState>(() =>
 const currentWidth = computed<number>(() =>
   clampWidth(props.width !== undefined ? props.width : innerWidth.value),
 );
+
+const renderedWidth = computed<number>(() => {
+  if (containerWidth.value <= 0) return currentWidth.value;
+  const available = Math.max(0, containerWidth.value - resolvedMinMain.value);
+  const maxAllowed = Math.min(containerWidth.value, Math.max(Math.min(resolvedMin.value, containerWidth.value), available));
+  return Math.round(Math.min(currentWidth.value, maxAllowed));
+});
 
 const resolvedToggleLabel = computed(() => {
   const raw = props.toggleLabel ?? 'sidebar';
@@ -169,19 +191,40 @@ function hydrateFromStorage(key: string | undefined) {
   }
   if (saved.width != null) {
     const restoredWidth = clampWidth(saved.width);
-    const prevW = currentWidth.value;
     if (props.width === undefined) {
       innerWidth.value = restoredWidth;
     }
-    if (restoredWidth !== prevW) {
-      emit('update:width', restoredWidth);
-      emit('widthChange', restoredWidth);
-    }
+  }
+}
+
+function observeContainer() {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  const el = resolveRootEl();
+  if (!el) return;
+  const measure = () => {
+    const w = el.getBoundingClientRect().width;
+    if (Number.isFinite(w) && w > 0) containerWidth.value = w;
+  };
+  measure();
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      const w = entry?.contentRect.width ?? el.getBoundingClientRect().width;
+      if (Number.isFinite(w) && w > 0) containerWidth.value = w;
+    });
+    resizeObserver.observe(el);
   }
 }
 
 onMounted(() => {
   hydrateFromStorage(props.storageKey);
+  observeContainer();
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
 });
 
 watch(
@@ -236,7 +279,7 @@ function onEdgeKeydown(e: KeyboardEvent) {
 
 const layoutStyle = computed(() => {
   const styles: Record<string, string> = {
-    '--_sidebar-w': `${currentWidth.value}px`,
+    '--_sidebar-w': `${renderedWidth.value}px`,
   };
   if (props.height != null) {
     styles['--j-sidebar-layout-h'] =
@@ -323,7 +366,7 @@ defineExpose({
         v-if="currentState === 'open'"
         orientation="horizontal"
         :aria-label="`Resize ${resolvedToggleLabel}`"
-        :value-now="currentWidth"
+        :value-now="renderedWidth"
         :value-min="resolvedMin"
         :value-max="resolvedMax"
         @drag-start="onDragStart"

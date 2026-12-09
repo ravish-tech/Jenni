@@ -3,12 +3,13 @@
  * Omit `value` for the indeterminate state.
  *   data-size: sm | md (default) | lg
  *   data-tone: accent (default) | neutral | danger | success | warning | info
- * Public props: --j-progress-track
+ * Public props: --j-progress-track, --j-progress-color
  */
 @layer jenni.components {
   :where(.j-progress) {
     --_h: var(--j-space-1-5);
     --_track: var(--j-progress-track, color-mix(in oklch, var(--j-fg) 8%, var(--j-bg)));
+    --_fill: var(--j-progress-color, var(--j-tone));
 
     appearance: none;
     -webkit-appearance: none;
@@ -19,7 +20,7 @@
     border: 0;
     border-radius: var(--j-radius-full);
     background-color: var(--_track);
-    color: var(--j-tone);
+    color: var(--_fill);
     overflow: hidden;
     vertical-align: middle;
   }
@@ -32,20 +33,20 @@
     border-radius: var(--j-radius-full);
   }
   :where(.j-progress)::-webkit-progress-value {
-    background-color: var(--j-tone);
+    background-color: var(--_fill);
     border-radius: var(--j-radius-full);
     transition: inline-size var(--j-duration-slow) var(--j-ease-emphasized);
   }
   /* Firefox */
   :where(.j-progress)::-moz-progress-bar {
-    background-color: var(--j-tone);
+    background-color: var(--_fill);
     border-radius: var(--j-radius-full);
     transition: inline-size var(--j-duration-slow) var(--j-ease-emphasized);
   }
 
   /* Indeterminate: a soft-edged segment that glides across the track. */
   :where(.j-progress:indeterminate) {
-    background-image: linear-gradient(to right, transparent, var(--j-tone) 25% 75%, transparent);
+    background-image: linear-gradient(to right, transparent, var(--_fill) 25% 75%, transparent);
     background-size: 40% 100%;
     background-repeat: no-repeat;
     background-position: -70% 0;
@@ -90,7 +91,7 @@
     flex: 0 1 auto;
     block-size: 100%;
     min-inline-size: 2px;
-    background-color: var(--_seg-bg, var(--j-tone, var(--j-accent)));
+    background-color: var(--_seg-bg, var(--j-progress-color, var(--j-tone, var(--j-accent))));
     transition:
       width var(--j-duration-slow) var(--j-ease-emphasized),
       flex-basis var(--j-duration-slow) var(--j-ease-emphasized);
@@ -112,7 +113,7 @@
     transition: background-color var(--j-duration-slow) var(--j-ease-emphasized);
 
     &[data-filled] {
-      background-color: var(--j-tone, var(--j-accent));
+      background-color: var(--j-progress-color, var(--j-tone, var(--j-accent)));
     }
   }
 }

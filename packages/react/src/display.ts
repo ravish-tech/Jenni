@@ -112,6 +112,7 @@ export {
   type TreeViewProps,
   type TreeItemProps,
   type TreeNode,
+  type TreeNodeRenderParams,
 } from './display/TreeView';
 export {
   Carousel,
@@ -171,9 +172,26 @@ export {
   type StatVariant,
   type StatTrendTone,
   type StatSize,
+  type StatState,
   type StatGroupCols,
   type StatGroupVariant,
 } from './display/Stat';
+export {
+  Time,
+  type TimeProps,
+  type TimeDisplayFormat,
+  type RelativeTimeStyle,
+} from './display/Time';
+export {
+  subscribeTimeClock,
+  getTimeClockSubscriberCount,
+  parseTimestamp,
+  toIsoDateTime,
+  formatRelativeTime,
+  formatFullDate,
+  formatShortDate,
+  formatTime,
+} from 'jenni-core/behaviors/time.js';
 export {
   Timeline,
   TimelineItem,

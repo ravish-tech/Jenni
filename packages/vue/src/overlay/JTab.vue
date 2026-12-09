@@ -8,6 +8,8 @@ const props = defineProps<{
   value: string | number;
   /** Leading icon name resolved via JIcon / icon registry. */
   icon?: string;
+  /** Custom accent color for this tab (`--j-tab-color`). */
+  color?: string;
   disabled?: boolean;
 }>();
 
@@ -47,6 +49,8 @@ function onClick() {
     :tabindex="selected ? 0 : -1"
     :disabled="disabled || undefined"
     :data-value="String(value)"
+    :data-color="color ? '' : undefined"
+    :style="color ? { '--j-tab-color': color } : undefined"
     @click="onClick"
   >
     <JIcon v-if="icon" :name="icon" />

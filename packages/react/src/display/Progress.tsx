@@ -10,6 +10,8 @@ export interface ProgressProps extends Omit<ComponentProps<'progress'>, 'value' 
   max?: number;
   size?: DisplaySize;
   tone?: DisplayTone;
+  /** Custom bar fill color (`--j-progress-color`). */
+  color?: string;
   label?: string;
   /** Multi-segment stacked progress items. */
   segments?: ProgressSegment[];
@@ -22,13 +24,18 @@ export function Progress({
   max,
   size = 'md',
   tone,
+  color,
   label,
   segments,
   steps,
   className,
+  style,
   ref,
   ...rest
 }: ProgressProps) {
+  const mergedStyle: CSSProperties | undefined = color
+    ? ({ '--j-progress-color': color, ...style } as CSSProperties)
+    : style;
   if (segments && segments.length > 0) {
     let totalSegmentValue = 0;
     for (const s of segments) {
@@ -54,6 +61,7 @@ export function Progress({
         className={className ? `j-progress-segmented ${className}` : 'j-progress-segmented'}
         data-size={attr(size, 'md')}
         data-tone={tone}
+        style={mergedStyle}
       >
         {segments
           .filter((s) => Number.isFinite(s.value) && s.value > 0)
@@ -103,6 +111,7 @@ export function Progress({
         data-steps=""
         data-size={attr(size, 'md')}
         data-tone={tone}
+        style={mergedStyle}
       >
         {Array.from({ length: stepCount }, (_, idx) => (
           <div
@@ -125,6 +134,7 @@ export function Progress({
       max={max ?? 100}
       data-size={attr(size, 'md')}
       data-tone={tone}
+      style={mergedStyle}
     />
   );
 }

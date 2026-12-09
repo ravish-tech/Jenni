@@ -99,6 +99,10 @@ export interface IconProps extends Omit<ComponentProps<'span'>, 'children'> {
   spin?: boolean;
   /** Accessible label. When set, exposes `role="img"`; when omitted, sets `aria-hidden="true"`. */
   label?: string;
+  /** Optional corner notification dot (`true`) or compact count pill (`string | number`). */
+  badge?: boolean | string | number;
+  /** Semantic tone for the corner badge (default `'danger'`). */
+  badgeTone?: IconTone;
   /** Custom fallback SVG or element rendered when `name` is omitted or unresolved. */
   children?: ReactNode;
 }
@@ -118,6 +122,8 @@ export function Icon({
   strokeWidth,
   spin,
   label,
+  badge,
+  badgeTone = 'danger',
   className,
   style,
   children,
@@ -129,6 +135,7 @@ export function Icon({
   const isPreset = typeof size === 'string' && PRESET_SIZES.has(size);
   const dataSize = isPreset ? (size as IconPresetSize) : undefined;
 
+  let customVarsStyle: CSSProperties | undefined;
   let mergedStyle: CSSProperties | undefined = style;
   if ((size !== undefined && !isPreset) || strokeWidth !== undefined) {
     const customVars: Record<string, string> = {};
@@ -138,8 +145,16 @@ export function Icon({
     if (strokeWidth !== undefined) {
       customVars['--j-icon-stroke'] = String(strokeWidth);
     }
-    mergedStyle = style ? { ...customVars, ...style } : (customVars as CSSProperties);
+    customVarsStyle = customVars as CSSProperties;
+    mergedStyle = style ? { ...customVars, ...style } : customVarsStyle;
   }
+
+  const hasBadge =
+    badge === true ||
+    (typeof badge === 'number' && badge > 0) ||
+    (typeof badge === 'string' && badge.trim().length > 0);
+  const badgeIsDot = badge === true;
+  const badgeText = badge === true || !hasBadge ? '' : String(badge);
 
   const hasLabel = Boolean(label && label.trim().length > 0);
   const resolved = name
@@ -174,19 +189,50 @@ export function Icon({
     }
   }
 
+  if (!hasBadge) {
+    return (
+      <span
+        {...rest}
+        className={className ? `j-icon ${className}` : 'j-icon'}
+        data-size={dataSize}
+        data-tone={tone}
+        data-spin={spin ? '' : undefined}
+        role={hasLabel ? 'img' : undefined}
+        aria-label={hasLabel ? label : undefined}
+        aria-hidden={hasLabel ? undefined : true}
+        style={mergedStyle}
+      >
+        {content}
+      </span>
+    );
+  }
+
   return (
     <span
       {...rest}
-      className={className ? `j-icon ${className}` : 'j-icon'}
-      data-size={dataSize}
-      data-tone={tone}
-      data-spin={spin ? '' : undefined}
-      role={hasLabel ? 'img' : undefined}
-      aria-label={hasLabel ? label : undefined}
-      aria-hidden={hasLabel ? undefined : true}
-      style={mergedStyle}
+      className={className ? `j-icon-badge-wrap ${className}` : 'j-icon-badge-wrap'}
+      style={style}
     >
-      {content}
+      <span
+        className="j-icon"
+        data-size={dataSize}
+        data-tone={tone}
+        data-spin={spin ? '' : undefined}
+        role={hasLabel ? 'img' : undefined}
+        aria-label={hasLabel ? label : undefined}
+        aria-hidden={hasLabel ? undefined : true}
+        style={customVarsStyle}
+      >
+        {content}
+      </span>
+      <span
+        className="j-icon__badge"
+        data-tone={badgeTone}
+        data-dot={badgeIsDot ? '' : undefined}
+        aria-hidden="true"
+      >
+        {badgeText}
+      </span>
     </span>
   );
 }

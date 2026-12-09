@@ -782,57 +782,59 @@ export function Combobox(props: ComboboxProps) {
           multiple &&
           selectedValues.map((v) => <input key={v} type="hidden" name={name} value={v} />)}
 
-        {multiple && selectedChipOptions.length > 0 && (
-          <span className="j-combobox__chips">
-            {selectedChipOptions.map((chip) => (
-              <span key={chip.value} className="j-combobox__chip">
-                <span className="j-combobox__chip-label">{chip.label}</span>
-                {!disabled && (
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    className="j-combobox__chip-remove"
-                    aria-label={`Remove ${chip.label}`}
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeChip(chip.value);
-                    }}
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1.8}
-                      strokeLinecap="round"
-                      aria-hidden="true"
+        <div className="j-combobox__values">
+          {multiple && selectedChipOptions.length > 0 && (
+            <span className="j-combobox__chips">
+              {selectedChipOptions.map((chip) => (
+                <span key={chip.value} className="j-combobox__chip">
+                  <span className="j-combobox__chip-label">{chip.label}</span>
+                  {!disabled && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className="j-combobox__chip-remove"
+                      aria-label={`Remove ${chip.label}`}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeChip(chip.value);
+                      }}
                     >
-                      <path d="M4 4l8 8M12 4l-8 8" />
-                    </svg>
-                  </button>
-                )}
-              </span>
-            ))}
-          </span>
-        )}
+                      <svg
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                      </svg>
+                    </button>
+                  )}
+                </span>
+              ))}
+            </span>
+          )}
 
-        <input
-          ref={inputRef}
-          type="text"
-          className="j-combobox__input"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={open}
-          aria-controls={listboxId}
-          aria-activedescendant={activeDescendantId}
-          aria-invalid={invalid || undefined}
-          placeholder={multiple && selectedChipOptions.length > 0 ? '' : placeholder}
-          disabled={disabled}
-          value={displayValue}
-          onChange={handleInput}
-          onBlur={handleInputBlur}
-          onKeyDown={handleKeyDown}
-        />
+          <input
+            ref={inputRef}
+            type="text"
+            className="j-combobox__input"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            aria-activedescendant={activeDescendantId}
+            aria-invalid={invalid || undefined}
+            placeholder={multiple && selectedChipOptions.length > 0 ? '' : placeholder}
+            disabled={disabled}
+            value={displayValue}
+            onChange={handleInput}
+            onBlur={handleInputBlur}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
 
         <div className="j-combobox__controls">
           {effectiveLoading && <span className="j-combobox__spinner" aria-hidden="true" />}

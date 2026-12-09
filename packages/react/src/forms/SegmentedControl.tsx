@@ -8,6 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { segmentedKeydown, syncSegmentedIndicator } from 'jenni-core/behaviors/segmented.js';
+import { Tooltip } from '../overlay/Tooltip';
 import {
   FieldContext,
   SegmentedContext,
@@ -141,9 +142,19 @@ export function SegmentedControl({
 
 export interface SegmentedItemProps extends Omit<ComponentProps<'button'>, 'value'> {
   value: string;
+  /** Optional tooltip content shown on hover / keyboard focus. */
+  tooltip?: string;
 }
 
-export function SegmentedItem({ value, disabled, onClick, className, children, ...rest }: SegmentedItemProps) {
+export function SegmentedItem({
+  value,
+  disabled,
+  tooltip,
+  onClick,
+  className,
+  children,
+  ...rest
+}: SegmentedItemProps) {
   const group = use(SegmentedContext);
   const checked = group?.value === value;
   const isDisabled = !!(disabled || group?.disabled);
@@ -153,7 +164,7 @@ export function SegmentedItem({ value, disabled, onClick, className, children, .
     if (!e.defaultPrevented && !isDisabled) group?.select(value);
   };
 
-  return (
+  const button = (
     <button
       type="button"
       role="radio"
@@ -168,4 +179,6 @@ export function SegmentedItem({ value, disabled, onClick, className, children, .
       {children}
     </button>
   );
+
+  return tooltip ? <Tooltip content={tooltip}>{button}</Tooltip> : button;
 }

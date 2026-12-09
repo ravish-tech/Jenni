@@ -22,6 +22,10 @@ export interface TreeNode {
   label: ReactNode;
   icon?: 'folder' | 'file' | 'none' | string | ReactNode;
   meta?: ReactNode;
+  /** Optional tooltip text shown on hover. */
+  tooltip?: string;
+  /** Alias for `tooltip` (native title attribute). */
+  title?: string;
   disabled?: boolean;
   /** Marks a node whose children are loaded asynchronously on first expand. */
   lazy?: boolean;
@@ -30,6 +34,13 @@ export interface TreeNode {
   /** Explicit loading spinner override for this node. */
   loading?: boolean;
   children?: TreeNode[];
+}
+
+export interface TreeNodeRenderParams {
+  node: TreeNode;
+  depth: number;
+  expanded: boolean;
+  selected: boolean;
 }
 
 interface FlatTreeNodeRow {
@@ -133,6 +144,8 @@ interface TreeViewContextValue {
   registerDefaultExpanded: (value: string) => void;
   setFocused: (value: string) => void;
   ensureInitialFocus: (value: string) => void;
+  renderLabel?: (params: TreeNodeRenderParams) => ReactNode;
+  renderMeta?: (params: TreeNodeRenderParams) => ReactNode;
 }
 
 const TreeViewContext = createContext<TreeViewContextValue | null>(null);
@@ -160,6 +173,12 @@ function findNodeInList(
 
 export interface TreeViewProps extends Omit<ComponentProps<'ul'>, 'defaultValue' | 'onSelect'> {
   nodes?: TreeNode[];
+  /** Alias for `nodes`. */
+  items?: TreeNode[];
+  /** Custom label renderer in data-driven (`nodes` / `items`) mode. */
+  renderLabel?: (params: TreeNodeRenderParams) => ReactNode;
+  /** Custom meta renderer in data-driven (`nodes` / `items`) mode. */
+  renderMeta?: (params: TreeNodeRenderParams) => ReactNode;
   multiple?: boolean;
   guides?: boolean;
   size?: DisplaySize;
@@ -195,6 +214,9 @@ export interface TreeViewProps extends Omit<ComponentProps<'ul'>, 'defaultValue'
 
 export function TreeView({
   nodes,
+  items,
+  renderLabel,
+  renderMeta,
   multiple = false,
   guides = true,
   size = 'md',
@@ -253,8 +275,9 @@ export function TreeView({
   loadedMapRef.current = loadedChildrenMap;
   const loadErrorRef = useRef<Record<string, string>>(loadErrorMap);
   loadErrorRef.current = loadErrorMap;
-  const nodesRef = useRef<TreeNode[] | undefined>(nodes);
-  nodesRef.current = nodes;
+  const resolvedNodes = nodes ?? items;
+  const nodesRef = useRef<TreeNode[] | undefined>(resolvedNodes);
+  nodesRef.current = resolvedNodes;
   const onActivateRef = useRef(onActivate);
   onActivateRef.current = onActivate;
   const onNodeContextMenuRef = useRef(onNodeContextMenu);
@@ -502,6 +525,8 @@ export function TreeView({
       ensureInitialFocus: (val: string) => {
         setFocusedValue((prev) => (prev === undefined ? val : prev));
       },
+      renderLabel,
+      renderMeta,
     };
   }, [
     selectedSet,
@@ -523,9 +548,11 @@ export function TreeView({
     isSelectedControlled,
     isExpandedControlled,
     onValueChange,
+    renderLabel,
+    renderMeta,
   ]);
 
-  const isVirtualMode = Boolean(virtual && nodes && nodes.length > 0);
+  const isVirtualMode = Boolean(virtual && resolvedNodes && resolvedNodes.length > 0);
   const effectiveVirtualRowHeight =
     rowHeight != null && rowHeight > 0
       ? rowHeight
@@ -553,7 +580,7 @@ export function TreeView({
   );
 
   const flatRows = useMemo<FlatTreeRow[]>(() => {
-    if (!isVirtualMode || !nodes) return [];
+    if (!isVirtualMode || !resolvedNodes) return [];
     const out: FlatTreeRow[] = [];
     const walk = (list: TreeNode[], depth: number, parentId?: string) => {
       const setSize = list.length;
@@ -588,9 +615,9 @@ export function TreeView({
         }
       }
     };
-    walk(nodes, 0, undefined);
+    walk(resolvedNodes, 0, undefined);
     return out;
-  }, [isVirtualMode, nodes, expandedSet, loadErrorMap, loadedChildrenMap]);
+  }, [isVirtualMode, resolvedNodes, expandedSet, loadErrorMap, loadedChildrenMap]);
 
   useEffect(() => {
     if (!isVirtualMode || flatRows.length === 0) return;
@@ -828,10 +855,21 @@ export function TreeView({
               n.icon ?? (hasBr || n.lazy || n.hasChildren ? 'folder' : 'file');
             const iconNode = renderTreeNodeIcon(resolvedIcon);
 
+            const tooltipText = n.tooltip ?? n.title;
+            const renderParams: TreeNodeRenderParams = {
+              node: n,
+              depth: row.depth,
+              expanded: isExp,
+              selected: isSel,
+            };
+            const labelContent = renderLabel ? renderLabel(renderParams) : n.label;
+            const metaContent = renderMeta ? renderMeta(renderParams) : n.meta;
+
             return (
               <div
                 className="j-tree__item"
                 role="treeitem"
+                title={tooltipText || undefined}
                 data-value={n.id}
                 data-lazy={n.lazy || n.hasChildren ? '' : undefined}
                 aria-level={row.depth + 1}
@@ -903,8 +941,8 @@ export function TreeView({
                   </span>
                 )}
 
-                <span className="j-tree__label">{n.label}</span>
-                {n.meta != null && <span className="j-tree__meta">{n.meta}</span>}
+                <span className="j-tree__label">{labelContent}</span>
+                {metaContent != null && <span className="j-tree__meta">{metaContent}</span>}
               </div>
             );
           }}
@@ -928,8 +966,8 @@ export function TreeView({
         data-tone={tone}
         onKeyDown={handleKeyDown}
       >
-        {nodes && nodes.length > 0
-          ? nodes.map((node) => <TreeItem key={node.id} node={node} />)
+        {resolvedNodes && resolvedNodes.length > 0
+          ? resolvedNodes.map((node) => <TreeItem key={node.id} node={node} depth={0} />)
           : children}
       </ul>
     </TreeViewContext>
@@ -941,6 +979,9 @@ export interface TreeItemProps extends Omit<ComponentProps<'li'>, 'children'> {
   label?: ReactNode;
   icon?: 'folder' | 'file' | 'none' | string | ReactNode;
   meta?: ReactNode;
+  tooltip?: string;
+  title?: string;
+  depth?: number;
   disabled?: boolean;
   defaultExpanded?: boolean;
   lazy?: boolean;
@@ -955,6 +996,9 @@ export function TreeItem({
   label,
   icon,
   meta,
+  tooltip,
+  title,
+  depth = 0,
   disabled = false,
   defaultExpanded = false,
   lazy = false,
@@ -1104,6 +1148,17 @@ export function TreeItem({
   };
 
   const iconContent = renderTreeNodeIcon(resolvedIcon);
+  const itemTooltip = node?.tooltip ?? node?.title ?? tooltip ?? title;
+  const renderParams: TreeNodeRenderParams = {
+    node: effectiveNode,
+    depth,
+    expanded: isExpanded,
+    selected: isSelected,
+  };
+  const renderedLabel =
+    node && tree?.renderLabel ? tree.renderLabel(renderParams) : itemLabel;
+  const renderedMeta =
+    node && tree?.renderMeta ? tree.renderMeta(renderParams) : itemMeta;
 
   return (
     <li
@@ -1114,6 +1169,7 @@ export function TreeItem({
       <div
         className="j-tree__item"
         role="treeitem"
+        title={itemTooltip || undefined}
         data-value={itemKey}
         data-lazy={isLazy ? '' : undefined}
         data-loaded-empty={hasLoadedEmpty ? '' : undefined}
@@ -1162,9 +1218,9 @@ export function TreeItem({
           </span>
         )}
 
-        <span className="j-tree__label">{itemLabel}</span>
+        <span className="j-tree__label">{renderedLabel}</span>
 
-        {itemMeta != null && <span className="j-tree__meta">{itemMeta}</span>}
+        {renderedMeta != null && <span className="j-tree__meta">{renderedMeta}</span>}
       </div>
 
       {hasRenderedChildren && (
@@ -1190,7 +1246,9 @@ export function TreeItem({
                 </button>
               </li>
             ) : effectiveChildren && effectiveChildren.length > 0 ? (
-              effectiveChildren.map((child) => <TreeItem key={child.id} node={child} />)
+              effectiveChildren.map((child) => (
+                <TreeItem key={child.id} node={child} depth={depth + 1} />
+              ))
             ) : (
               children
             )}

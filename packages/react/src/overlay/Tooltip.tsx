@@ -1,8 +1,10 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
   type ComponentProps,
+  type CSSProperties,
   type ReactNode,
   type ToggleEvent,
 } from 'react';
@@ -29,6 +31,8 @@ export interface TooltipProps extends Omit<ComponentProps<'div'>, 'content'> {
   delay?: number;
   /** Keyboard shortcut hint, e.g. "⌘K" or ['⌘', 'K']. */
   kbd?: string | string[];
+  /** Override `--j-tooltip-max-width` (e.g. `'24rem'` or `320`). */
+  maxWidth?: string | number;
   disabled?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
@@ -43,12 +47,14 @@ export function Tooltip({
   arrow,
   delay,
   kbd,
+  maxWidth,
   disabled,
   open,
   defaultOpen,
   onOpenChange,
   id: idProp,
   className,
+  style,
   onToggle,
   ref,
   ...rest
@@ -57,23 +63,49 @@ export function Tooltip({
   const id = idProp ?? autoId;
   const tipRef = useRef<HTMLDivElement | null>(null);
   const ctlRef = useRef<ReturnType<typeof createTooltip> | null>(null);
+  const boundTriggerRef = useRef<HTMLElement | null>(null);
   const [isOpen, setOpen] = useControllable(open, defaultOpen ?? false, onOpenChange);
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
+  const bindTrigger = useCallback(
+    (force = false) => {
+      const tip = tipRef.current;
+      const trigger = (tip?.previousElementSibling as HTMLElement | null) ?? null;
+      if (!force && trigger === boundTriggerRef.current && (ctlRef.current !== null || !trigger || disabled)) {
+        return;
+      }
+      ctlRef.current?.destroy();
+      ctlRef.current = null;
+      boundTriggerRef.current = null;
+      if (!tip || !trigger || disabled) return;
+      boundTriggerRef.current = trigger;
+      const ctl = createTooltip(trigger, tip, { delay, side });
+      ctlRef.current = ctl;
+      if (isOpenRef.current) ctl.show(true);
+    },
+    [disabled, delay, side],
+  );
 
   useEffect(() => {
-    const tip = tipRef.current;
-    const trigger = tip?.previousElementSibling as HTMLElement | null;
-    if (!tip || !trigger || disabled) {
-      ctlRef.current = null;
-      return;
+    bindTrigger(true);
+    const parent = tipRef.current?.parentElement;
+    let mo: MutationObserver | null = null;
+    if (parent && typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(() => bindTrigger(false));
+      mo.observe(parent, { childList: true });
     }
-    const ctl = createTooltip(trigger, tip, { delay, side });
-    ctlRef.current = ctl;
-    if (isOpen) ctl.show(true);
     return () => {
-      ctl.destroy();
+      mo?.disconnect();
+      ctlRef.current?.destroy();
       ctlRef.current = null;
+      boundTriggerRef.current = null;
     };
-  }, [disabled, delay, side]);
+  }, [bindTrigger]);
+
+  useEffect(() => {
+    bindTrigger(false);
+  });
 
   useEffect(() => {
     if (open === undefined) return;
@@ -94,6 +126,13 @@ export function Tooltip({
   };
 
   const keys = kbd == null ? [] : Array.isArray(kbd) ? kbd : [kbd];
+  const mergedStyle: CSSProperties | undefined =
+    maxWidth != null
+      ? ({
+          '--j-tooltip-max-width': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth,
+          ...style,
+        } as CSSProperties)
+      : style;
 
   return (
     <>
@@ -108,6 +147,7 @@ export function Tooltip({
         data-side={side}
         data-align={alignAttr(align)}
         data-arrow={flag(arrow)}
+        style={mergedStyle}
         onToggle={handleToggle}
       >
         {content}

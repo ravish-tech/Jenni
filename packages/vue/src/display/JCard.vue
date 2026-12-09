@@ -17,6 +17,9 @@ const hasHeader = computed(() => !!(props.title || props.description || slots.ac
     class="j-card"
     :data-variant="variant === 'surface' ? undefined : variant"
     :data-size="size === 'md' ? undefined : size"
+    :data-tone="tone"
+    :data-selected="selected ? '' : undefined"
+    :aria-selected="selected ? 'true' : undefined"
     :data-interactive="interactive ? '' : undefined"
     :data-flush="flush || bodyFlush ? '' : undefined"
   >

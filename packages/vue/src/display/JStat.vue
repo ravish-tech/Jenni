@@ -5,6 +5,7 @@ export type StatTrend = 'up' | 'down' | 'neutral';
 export type StatVariant = 'surface' | 'outline' | 'ghost';
 export type StatTrendTone = 'auto' | 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 export type StatSize = 'sm' | 'md' | 'lg';
+export type StatState = 'default' | 'unknown';
 
 export interface JStatProps {
   /** Metric title / KPI label. */
@@ -27,6 +28,10 @@ export interface JStatProps {
   variant?: StatVariant;
   /** Density & typographic scale. */
   size?: StatSize;
+  /** Metric availability state (`'unknown'` renders a muted placeholder). */
+  state?: StatState;
+  /** Placeholder text shown when `state="unknown"` (default: `'—'`). */
+  unknownLabel?: string;
 }
 
 defineOptions({ name: 'JStat' });
@@ -35,7 +40,11 @@ const props = withDefaults(defineProps<JStatProps>(), {
   trendTone: 'auto',
   variant: 'outline',
   size: 'md',
+  state: 'default',
+  unknownLabel: '—',
 });
+
+const isUnknown = computed(() => props.state === 'unknown');
 
 const resolvedDeltaTone = computed<Exclude<StatTrendTone, 'auto'>>(() => {
   if (props.trendTone && props.trendTone !== 'auto') return props.trendTone;
@@ -50,6 +59,7 @@ const resolvedDeltaTone = computed<Exclude<StatTrendTone, 'auto'>>(() => {
     class="j-stat"
     :data-variant="variant === 'outline' ? undefined : variant"
     :data-size="size === 'md' ? undefined : size"
+    :data-state="isUnknown ? 'unknown' : undefined"
   >
     <div class="j-stat__header">
       <span class="j-stat__label">{{ label }}</span>
@@ -60,11 +70,16 @@ const resolvedDeltaTone = computed<Exclude<StatTrendTone, 'auto'>>(() => {
 
     <div class="j-stat__body">
       <div class="j-stat__primary">
-        <div v-if="value !== undefined || $slots.value" class="j-stat__value">
+        <div v-if="isUnknown || value !== undefined || $slots.value" class="j-stat__value">
           <slot name="value">
-            <span v-if="prefix" class="j-stat__affix">{{ prefix }}</span>
-            <span>{{ value }}</span>
-            <span v-if="suffix" class="j-stat__affix">{{ suffix }}</span>
+            <template v-if="isUnknown">
+              <span>{{ unknownLabel }}</span>
+            </template>
+            <template v-else>
+              <span v-if="prefix" class="j-stat__affix">{{ prefix }}</span>
+              <span>{{ value }}</span>
+              <span v-if="suffix" class="j-stat__affix">{{ suffix }}</span>
+            </template>
           </slot>
         </div>
 

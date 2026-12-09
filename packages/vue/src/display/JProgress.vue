@@ -68,6 +68,10 @@ const filledSteps = computed(() => {
   if (!stepCount.value || effectiveStepMax.value <= 0) return 0;
   return Math.round((stepValueNow.value / effectiveStepMax.value) * stepCount.value);
 });
+
+const rootStyle = computed(() =>
+  props.color ? { '--j-progress-color': props.color } : undefined,
+);
 </script>
 
 <template>
@@ -82,6 +86,7 @@ const filledSteps = computed(() => {
     :aria-valuetext="segmentSummary"
     :data-size="size === 'md' ? undefined : size"
     :data-tone="tone"
+    :style="rootStyle"
   >
     <div
       v-for="(seg, idx) in renderedSegments"
@@ -104,6 +109,7 @@ const filledSteps = computed(() => {
     :aria-label="label"
     :data-size="size === 'md' ? undefined : size"
     :data-tone="tone"
+    :style="rootStyle"
   >
     <div
       v-for="idx in stepCount"
@@ -120,5 +126,6 @@ const filledSteps = computed(() => {
     :aria-label="label"
     :data-size="size === 'md' ? undefined : size"
     :data-tone="tone"
+    :style="rootStyle"
   />
 </template>

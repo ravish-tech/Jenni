@@ -49,6 +49,7 @@ const props = withDefaults(
   {
     variant: 'surface',
     size: 'md',
+    layout: 'auto',
     hover: false,
     stickyHeader: false,
     pinFirst: false,
@@ -181,6 +182,7 @@ defineExpose<JTableHandle>({
       :data-j-managed="
         registeredIds.length > 0 || expandedSections !== undefined ? '' : undefined
       "
+      :data-layout="layout === 'auto' ? undefined : layout"
       :data-pin-first="pinFirst ? '' : undefined"
       :data-pin-last="pinLast ? '' : undefined"
     >

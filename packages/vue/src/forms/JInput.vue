@@ -6,6 +6,7 @@ export interface JInputProps {
   size?: Size;
   tone?: Tone;
   invalid?: boolean;
+  borderless?: boolean;
   clearable?: boolean;
   clearLabel?: string;
 }
@@ -65,6 +66,7 @@ defineExpose({ focus: () => input.value?.focus(), input });
     class="j-input-group"
     :data-size="sizeAttr(size)"
     :data-tone="tone"
+    :data-borderless="borderless ? '' : undefined"
     v-bind="parts.root"
     @pointerdown="focusInput"
   >
@@ -90,6 +92,7 @@ defineExpose({ focus: () => input.value?.focus(), input });
     class="j-input"
     :data-size="sizeAttr(size)"
     :data-tone="tone"
+    :data-borderless="borderless ? '' : undefined"
     v-bind="{ ...field, ...attrs }"
   />
 </template>

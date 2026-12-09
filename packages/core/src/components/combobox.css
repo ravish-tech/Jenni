@@ -97,6 +97,11 @@
       flex-wrap: wrap;
       padding-block: var(--j-space-1);
       padding-inline-start: var(--j-space-1-5);
+
+      &:has(> .j-combobox__values) {
+        flex-wrap: nowrap;
+        align-items: center;
+      }
     }
 
     & > svg {
@@ -131,6 +136,19 @@
   }
   :where(.j-combobox__icon.j-icon:not([data-size])) {
     --_size: var(--j-icon-size, var(--_icon));
+  }
+
+  :where(.j-combobox__values) {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--j-gap-inline);
+    min-inline-size: 0;
+  }
+
+  :where(.j-combobox[data-multiple]) > :where(.j-combobox__values) {
+    flex-wrap: wrap;
   }
 
   :where(.j-combobox__chips) {
@@ -217,7 +235,9 @@
 
   :where(.j-combobox__controls) {
     flex: none;
+    flex-shrink: 0;
     display: inline-flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--j-space-0-5);
     margin-inline-start: auto;
@@ -336,7 +356,6 @@
     position-area: block-end span-inline-end;
     margin-block-start: var(--_offset);
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-    position-visibility: anchors-visible;
     transform-origin: top center;
 
     opacity: 0;

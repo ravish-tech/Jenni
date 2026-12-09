@@ -142,6 +142,10 @@ export interface JListItemProps {
   icon?: string;
   title?: string;
   description?: string;
+  /** Description truncation mode: `'end'` (default) or `'middle'` (keeps filename/suffix visible). */
+  truncateDescription?: 'end' | 'middle';
+  /** Initial value for the inline rename input (defaults to `title`). */
+  renameValue?: string;
   lines?: JListLines;
   interactive?: boolean;
   selected?: boolean;

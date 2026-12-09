@@ -100,8 +100,11 @@ export function StatusBar<T extends ElementType = 'div'>({
   );
 }
 
+export type StatusBarItemVariant = 'default' | 'link';
+
 type StatusBarItemOwnProps<T extends ElementType> = {
   as?: T;
+  variant?: StatusBarItemVariant;
   icon?: string | ReactNode;
   dot?: boolean;
   tone?: LayoutTone;
@@ -120,6 +123,7 @@ export type StatusBarItemProps<T extends ElementType = 'span'> = StatusBarItemOw
 
 export function StatusBarItem<T extends ElementType = 'span'>({
   as,
+  variant = 'default',
   icon,
   dot,
   tone,
@@ -133,7 +137,7 @@ export function StatusBarItem<T extends ElementType = 'span'>({
   children,
   ...rest
 }: StatusBarItemProps<T>) {
-  const Tag: ElementType = as ?? (href ? 'a' : interactive ? 'button' : 'span');
+  const Tag: ElementType = as ?? (href ? 'a' : interactive || variant === 'link' ? 'button' : 'span');
   const isButton = Tag === 'button';
 
   const coreNode = (
@@ -145,8 +149,9 @@ export function StatusBarItem<T extends ElementType = 'span'>({
       disabled={isButton && disabled ? true : undefined}
       aria-disabled={!isButton && disabled ? true : undefined}
       className={cx('j-statusbar__item', className)}
+      data-variant={attr(variant, 'default')}
       data-tone={tone}
-      data-interactive={interactive && !isButton && !href ? '' : undefined}
+      data-interactive={(interactive || variant === 'link') && !isButton && !href ? '' : undefined}
     >
       {dot && <span className="j-statusbar__dot" aria-hidden="true" />}
       {typeof icon === 'string' ? <Icon name={icon} /> : icon}

@@ -26,6 +26,7 @@ export {
   supportsCommands,
   supportsClosedBy,
   bindDialogDefaultAction,
+  bindContainedDialog,
   resolveDialogDefaultButton,
   focusDialogDefaultAction,
 } from './dialog.js';

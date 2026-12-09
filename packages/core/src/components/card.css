@@ -53,6 +53,36 @@
     --_shadow: var(--j-shadow-md);
   }
 
+  /* Semantic tone tint */
+  :where(.j-card[data-tone]:not([data-tone="neutral"])) {
+    --_edge: color-mix(in oklch, var(--j-tone) 32%, var(--j-border));
+    --_bg: color-mix(in oklch, var(--j-tone-soft) 36%, var(--j-surface-1));
+  }
+  :where(.j-card[data-tone]:not([data-tone="neutral"])[data-variant="outline"]) {
+    --_bg: color-mix(in oklch, var(--j-tone-soft) 24%, transparent);
+  }
+  :where(.j-card[data-tone]:not([data-tone="neutral"])[data-variant="ghost"]) {
+    --_bg: color-mix(in oklch, var(--j-tone-soft) 32%, transparent);
+    --_edge: transparent;
+  }
+
+  /* Selected state */
+  :where(.j-card[data-selected], .j-card[aria-selected="true"]) {
+    --_edge: var(--j-tone);
+    --_bg: color-mix(in oklch, var(--j-tone-soft) 48%, var(--j-surface-1));
+    box-shadow:
+      0 0 0 1.5px var(--_edge),
+      0 0 0 3.5px color-mix(in oklch, var(--j-tone) 16%, transparent),
+      var(--_shadow),
+      var(--j-inset-highlight);
+  }
+  :where(.j-card[data-selected][data-variant="outline"], .j-card[aria-selected="true"][data-variant="outline"]) {
+    --_bg: color-mix(in oklch, var(--j-tone-soft) 36%, transparent);
+  }
+  :where(.j-card[data-selected][data-variant="ghost"], .j-card[aria-selected="true"][data-variant="ghost"]) {
+    --_bg: color-mix(in oklch, var(--j-tone-soft) 42%, transparent);
+  }
+
   /* Sizes */
   :where(.j-card[data-size="sm"]) {
     --_p: var(--j-card-padding, var(--j-space-4));

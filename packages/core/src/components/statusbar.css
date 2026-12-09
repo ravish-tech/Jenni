@@ -184,6 +184,52 @@
     color: var(--j-accent-fg);
   }
 
+  /* Action-link variant */
+  :where(.j-statusbar__item[data-variant="link"]) {
+    cursor: pointer;
+    text-decoration: none;
+    text-underline-offset: 2px;
+    transition:
+      background-color var(--j-duration-fast) var(--j-ease-out),
+      color var(--j-duration-fast) var(--j-ease-out);
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, [aria-disabled="true"]) {
+        text-decoration: underline;
+      }
+    }
+  }
+  :where(.j-statusbar:not([data-variant="accent"]))
+    :where(.j-statusbar__item[data-variant="link"]:not([data-tone])) {
+    color: var(--j-accent-soft-fg);
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, [aria-disabled="true"]) {
+        color: var(--j-accent);
+      }
+    }
+  }
+  :where(.j-statusbar[data-variant="contrast"])
+    :where(.j-statusbar__item[data-variant="link"]:not([data-tone])) {
+    color: var(--j-accent);
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, [aria-disabled="true"]) {
+        color: var(--j-accent-hover);
+      }
+    }
+  }
+  :where(.j-statusbar[data-variant="accent"])
+    :where(.j-statusbar__item[data-variant="link"]) {
+    color: var(--j-accent-fg);
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, [aria-disabled="true"]) {
+        color: var(--j-accent-fg);
+      }
+    }
+  }
+
   :where(.j-statusbar__sep) {
     flex: none;
     align-self: center;

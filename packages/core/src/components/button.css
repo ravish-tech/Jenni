@@ -226,31 +226,55 @@
     isolation: isolate;
     border-radius: var(--j-radius-md);
 
-    & > :where(.j-button) {
+    & > :where(.j-tooltip-trigger) {
+      display: inline-flex;
+      position: relative;
+    }
+    & > :where(.j-button),
+    & > :where(.j-tooltip-trigger) > :where(.j-button) {
       box-shadow: var(--_highlight);
     }
-    & > :where(.j-button:not(:first-child)) {
+    /* Not first button in group (works with sibling .j-tooltip popovers and .j-tooltip-trigger wrappers) */
+    & > :where(.j-button, .j-tooltip-trigger) ~ :where(.j-button),
+    & > :where(.j-button, .j-tooltip-trigger) ~ :where(.j-tooltip-trigger) > :where(.j-button) {
       margin-inline-start: -1px;
       border-start-start-radius: 0;
       border-end-start-radius: 0;
     }
-    & > :where(.j-button:not(:last-child)) {
+    /* Not last button in group (ignores trailing sibling .j-tooltip popovers) */
+    & > :where(.j-button:has(~ :is(.j-button, .j-tooltip-trigger))),
+    & > :where(.j-tooltip-trigger:has(~ :is(.j-button, .j-tooltip-trigger))) > :where(.j-button) {
       border-start-end-radius: 0;
       border-end-end-radius: 0;
     }
     /* Hairline dividers between solid / soft buttons (they have no visible border). */
-    & > :where(.j-button:not([data-variant]), .j-button[data-variant="solid"], .j-button[data-variant="soft"]):not(:first-child) {
+    & > :where(.j-button, .j-tooltip-trigger) ~ :where(.j-button:not([data-variant]), .j-button[data-variant="solid"], .j-button[data-variant="soft"]),
+    & > :where(.j-button, .j-tooltip-trigger) ~ :where(.j-tooltip-trigger) > :where(.j-button:not([data-variant]), .j-button[data-variant="solid"], .j-button[data-variant="soft"]) {
       border-inline-start-color: color-mix(in oklch, var(--_fg) 18%, transparent);
     }
-    & > :where(.j-button:hover, .j-button:focus-visible) { z-index: 1; }
+    & > :where(.j-button:hover, .j-button:focus-visible),
+    & > :where(.j-tooltip-trigger:has(> .j-button:is(:hover, :focus-visible))) {
+      z-index: 1;
+    }
   }
-  :where(.j-button-group:has(> .j-button:not([data-variant]), > .j-button[data-variant="solid"], > .j-button[data-variant="outline"])) {
+  :where(.j-button-group:has(
+    > .j-button:not([data-variant]),
+    > .j-button[data-variant="solid"],
+    > .j-button[data-variant="outline"],
+    > .j-tooltip-trigger > .j-button:not([data-variant]),
+    > .j-tooltip-trigger > .j-button[data-variant="solid"],
+    > .j-tooltip-trigger > .j-button[data-variant="outline"]
+  )) {
     box-shadow: var(--j-shadow-xs);
   }
   :where(.j-button-group[data-full-width]) {
     display: flex;
     inline-size: 100%;
-    & > .j-button { flex: 1; }
+    & > :where(.j-button, .j-tooltip-trigger) { flex: 1; }
+    & > :where(.j-tooltip-trigger) > :where(.j-button) {
+      flex: 1;
+      inline-size: 100%;
+    }
   }
 
   /* ---- Split button ---- */

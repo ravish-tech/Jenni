@@ -70,8 +70,32 @@
     --_edge: var(--j-border-strong);
     --_fg: var(--j-fg-muted);
   }
+  :where(.j-badge[data-variant="token"]) {
+    --_h: 16px;
+    --_px: var(--j-space-1);
+    --_fs: var(--j-text-2xs, 0.65625rem);
+    --_icon: 9px;
+    --_dot: 4px;
+    gap: var(--j-space-0-5);
+    border-radius: var(--j-badge-radius, var(--j-radius-xs));
+    font-family: var(--j-font-mono);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: 0;
+  }
 
   /* Sizes */
+  :where(.j-badge[data-size="xs"]) {
+    --_h: 16px;
+    --_px: var(--j-space-1);
+    --_fs: var(--j-text-2xs, 0.65625rem);
+    --_icon: 9px;
+    --_dot: 4px;
+    gap: var(--j-space-0-5);
+    border-radius: var(--j-badge-radius, var(--j-radius-xs));
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
   :where(.j-badge[data-size="sm"]) {
     --_h: max(15px, round(calc(18px * var(--j-density)), 1px));
     --_px: var(--j-space-1-5);
@@ -87,6 +111,11 @@
     --_icon: 14px;
     --_dot: 7px;
     gap: var(--j-gap-inline);
+  }
+
+  :where(.j-badge[data-mono]) {
+    font-family: var(--j-font-mono);
+    letter-spacing: 0;
   }
 
   /* Parts */

@@ -104,6 +104,8 @@ export interface JCommandPaletteProps {
   ariaLabel?: string;
   breadcrumbs?: string[];
   filter?: (item: CommandItem, query: string) => boolean;
+  /** Value (or resolver) of an enabled visible item to highlight on open or filter update instead of the first item. */
+  preselect?: string | ((items: CommandItem[], query: string) => string | null | undefined);
   /** Teleport target for the modal `<dialog>` (default: `'body'`; `false` renders in place). */
   teleport?: boolean | string | HTMLElement;
 }

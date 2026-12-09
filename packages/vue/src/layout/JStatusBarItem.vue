@@ -4,8 +4,11 @@ import JIcon from '../display/JIcon.vue';
 import JTooltip from '../overlay/JTooltip.vue';
 import type { JLayoutTone } from './types';
 
+export type JStatusBarItemVariant = 'default' | 'link';
+
 export interface JStatusBarItemProps {
   as?: string | object;
+  variant?: JStatusBarItemVariant;
   icon?: string;
   dot?: boolean;
   tone?: JLayoutTone;
@@ -20,12 +23,14 @@ export interface JStatusBarItemProps {
 
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<JStatusBarItemProps>();
+const props = withDefaults(defineProps<JStatusBarItemProps>(), {
+  variant: 'default',
+});
 
 const tag = computed(() => {
   if (props.as) return props.as;
   if (props.href) return 'a';
-  if (props.interactive) return 'button';
+  if (props.interactive || props.variant === 'link') return 'button';
   return 'span';
 });
 
@@ -42,8 +47,9 @@ const isButton = computed(() => tag.value === 'button');
       :title="title"
       :disabled="isButton && disabled ? true : undefined"
       :aria-disabled="!isButton && disabled ? 'true' : undefined"
+      :data-variant="variant && variant !== 'default' ? variant : undefined"
       :data-tone="tone"
-      :data-interactive="interactive && !isButton && !href ? '' : undefined"
+      :data-interactive="(interactive || variant === 'link') && !isButton && !href ? '' : undefined"
       v-bind="$attrs"
     >
       <span v-if="dot" class="j-statusbar__dot" aria-hidden="true" />
@@ -62,8 +68,9 @@ const isButton = computed(() => tag.value === 'button');
     :title="title"
     :disabled="isButton && disabled ? true : undefined"
     :aria-disabled="!isButton && disabled ? 'true' : undefined"
+    :data-variant="variant && variant !== 'default' ? variant : undefined"
     :data-tone="tone"
-    :data-interactive="interactive && !isButton && !href ? '' : undefined"
+    :data-interactive="(interactive || variant === 'link') && !isButton && !href ? '' : undefined"
     v-bind="$attrs"
   >
     <span v-if="dot" class="j-statusbar__dot" aria-hidden="true" />

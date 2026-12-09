@@ -151,6 +151,10 @@ type DropdownItemOwnProps<T extends ElementType> = {
   onCheckedChange?: (checked: boolean) => void;
   onSelect?: (event: CustomEvent) => void;
   icon?: string | ReactNode;
+  /** Optional secondary description rendered stacked below the label. */
+  subtitle?: ReactNode;
+  /** Optional trailing content rendered before any shortcut hint. */
+  trailing?: ReactNode;
   shortcut?: ReactNode;
   tone?: MenuItemTone;
   inset?: boolean;
@@ -172,6 +176,8 @@ export function DropdownItem<T extends ElementType = 'button'>({
   onCheckedChange,
   onSelect,
   icon,
+  subtitle,
+  trailing,
   shortcut,
   tone,
   inset,
@@ -233,7 +239,15 @@ export function DropdownItem<T extends ElementType = 'button'>({
           {typeof icon === 'string' ? <Icon name={icon} /> : icon}
         </span>
       )}
-      {children}
+      {subtitle != null ? (
+        <span className="j-menu__content">
+          <span className="j-menu__title">{children}</span>
+          <span className="j-menu__subtitle">{subtitle}</span>
+        </span>
+      ) : (
+        children
+      )}
+      {trailing != null && <span className="j-menu__trailing">{trailing}</span>}
       {shortcut != null && <kbd className="j-menu__shortcut">{shortcut}</kbd>}
     </Tag>
   );
